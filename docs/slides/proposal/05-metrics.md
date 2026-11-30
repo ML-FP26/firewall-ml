@@ -13,3 +13,7 @@ none
 
 ## Say out loud (3-5 sentences)
 Akurasi merangkum proporsi prediksi yang benar, tetapi dapat menutupi kegagalan pada kelas yang jarang. Macro-F1 menghitung F1 tiap kelas secara setara sehingga kelas langka tetap berpengaruh. Kami juga melaporkan precision, recall, weighted-F1, balanced accuracy, MCC, dan confusion matrix. Dengan demikian, hasil tidak hanya bergantung pada satu angka keseluruhan.
+
+## If the lecturer asks
+Q: Mengapa tidak cukup melaporkan accuracy?
+A: Pada data yang tidak seimbang, model yang selalu memilih kelas mayoritas dapat terlihat akurat sambil gagal mengenali kelas langka. Macro-F1 menghitung F1 setiap kelas secara setara, sehingga kegagalan tersebut terlihat.
