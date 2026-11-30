@@ -16,4 +16,3 @@ Dataset ini memuat catatan koneksi jaringan beserta tindakan firewall yang diber
 ## If the lecturer asks
 Q: Mengapa ketimpangan kelas perlu diperhatikan?
 A: Kelas allow memiliki 37.640 sampel (57,4376%), sedangkan reset-both hanya 54 (0,0824%). Model yang mengabaikan kelas langka tetap bisa terlihat akurat, jadi kami juga menggunakan macro-F1 agar setiap kelas diperhitungkan secara setara.
-
