@@ -10,10 +10,10 @@ Everything in this file is a **contract**. A PRD says *what* you produce and *wh
 |---|---|---|
 | D1 | Dataset | UCI **Internet Firewall Data**, id 542, DOI 10.24432/C5131M, licence CC BY 4.0 (credit UCI in README) |
 | D2 | Task | Multiclass classification of the firewall `action` from the other 11 columns |
-| D3 | Models | `rf` = RandomForestClassifier, `gb` = HistGradientBoostingClassifier, `logreg` = LogisticRegression (baseline). `knn` is an optional extra, same contract. No deep learning. |
+| D3 | Models | Five models, same contract: `rf` = RandomForestClassifier (B2), `gb` = HistGradientBoostingClassifier (C2), `logreg` = LogisticRegression baseline (D2), `stacking` = StackingClassifier with out-of-fold meta-features (B7), `balanced_ensemble` = imbalance-focused Voting/Ensemble (C7). The last two exist to raise `reset-both` recall. `knn` remains an optional extra. No deep learning. |
 | D4 | Split | Drop exact duplicates **first**, then stratified 80/20 split, `RANDOM_STATE = 42`. The test set is scored **once per model**. |
 | D5 | Tuning | 5-fold `StratifiedKFold(shuffle=True, random_state=42)` on the **train** file only. Tuning score = `f1_macro`. |
-| D6 | Primary metric | **macro-F1** (so the rare class counts). Also reported: accuracy, weighted-F1, balanced accuracy, MCC, per-class precision/recall/F1, confusion matrix. |
+| D6 | Primary metric | **macro-F1** for tuning and model selection (D5, D8). For reporting, **recall** is the headline: `recall_macro` and `recall_reset-both` come first, with **weighted-F1** (traffic-weighted stability) and the **confusion matrix** (`reset-both`→`deny` cells) next to them. Also reported: accuracy, balanced accuracy, MCC, per-class precision/recall/F1. |
 | D7 | Scaling | `load_split()` returns **raw, unscaled** features. Any scaling lives *inside* the model's sklearn `Pipeline` (so it is fit on training folds only). |
 | D8 | Best model | Chosen by **CV macro-F1 mean**, never by test score. Test numbers are reported, not used to pick. |
 | D9 | Rare class | Default: **keep all 4 classes**. A may change this only before the data freeze, with Nafi's OK, and must record why in `docs/decisions/rare-class.md`. |
@@ -53,7 +53,7 @@ firewall-ml/
 │  ├─ 00-shared-contracts.md      this file
 │  ├─ prd/PRD-*.md                the five PRDs
 │  ├─ decisions/rare-class.md     A2
-│  ├─ model-cards/{rf,gb,logreg}.md
+│  ├─ model-cards/{rf,gb,logreg,stacking,balanced_ensemble}.md
 │  ├─ readme/NN-*.md              one file per owner (see §6)
 │  ├─ slides/proposal/*.md        slide cards (see §7)
 │  ├─ slides/demo/*.md
@@ -68,8 +68,8 @@ firewall-ml/
 |---|---|
 | Nafi | `CLAUDE.md`, `requirements.txt`, `data/raw/`, `docs/00-shared-contracts.md`, `docs/prd/`, `src/data_fetch.py`, `src/runner.py`, `src/compare.py`, `tests/`, `notebooks/`, `tools/`, `results/comparison.csv`, `docs/readme/01-*`, `06-*`, `07-*`, `docs/slides/proposal/01-*`, `docs/slides/demo/05-*`, `docs/lessons/nafi.md`, `docs/CONTRACT_CHANGES.md` |
 | A | `src/data.py`, `data/processed/`, `results/counts.json`, `reports/leakage_audit.md`, `reports/data_findings.md`, `docs/decisions/`, `docs/readme/02-*`, `docs/slides/proposal/02-*`, `docs/slides/demo/01-*`, `figures/comparison.png`, `docs/lessons/a.md` |
-| B | `src/models/rf.py`, `results/rf/`, `results/feature_importance.csv`, `figures/feature_importance.png`, `docs/model-cards/rf.md`, `docs/readme/03-*`, `docs/slides/proposal/03-*`, `figures/flowchart.png`, `docs/slides/demo/03-*`, `docs/lessons/b.md` |
-| C | `src/protocol.py`, `src/models/gb.py`, `results/gb/`, `results/imbalance_ablation.csv`, `figures/imbalance_ablation.png`, `docs/model-cards/gb.md`, `docs/readme/04-*`, `docs/slides/proposal/04-*`, `docs/slides/demo/02-*`, `docs/lessons/c.md` |
+| B | `src/models/rf.py`, `src/models/stacking.py`, `results/rf/`, `results/stacking/`, `results/feature_importance.csv`, `figures/feature_importance.png`, `docs/model-cards/rf.md`, `docs/model-cards/stacking.md`, `docs/readme/03-*`, `docs/slides/proposal/03-*`, `figures/flowchart.png`, `docs/slides/demo/03-*`, `docs/lessons/b.md` |
+| C | `src/protocol.py`, `src/models/gb.py`, `src/models/balanced_ensemble.py`, `results/gb/`, `results/balanced_ensemble/`, `results/imbalance_ablation.csv`, `figures/imbalance_ablation.png`, `docs/model-cards/gb.md`, `docs/model-cards/balanced_ensemble.md`, `docs/readme/04-*`, `docs/slides/proposal/04-*`, `docs/slides/demo/02-*`, `docs/lessons/c.md` |
 | D | `src/metrics.py`, `src/models/logreg.py`, `results/logreg/`, `results/per_class_recall.csv`, `results/misclassified_best.csv`, `reports/error_analysis.md`, `figures/confusion_*.png`, `docs/model-cards/logreg.md`, `docs/readme/05-*`, `docs/slides/proposal/05-*`, `docs/slides/demo/04-*`, `docs/lessons/d.md` |
 
 Need a change in a path you don't own? Ask the owner. Do not edit it yourself.
@@ -192,7 +192,7 @@ def save_metrics(d: dict, path) -> None:
 ### 5.1 `src/models/<name>.py` (producers B2, C2, D2)
 
 ```python
-NAME: str                  # "rf" | "gb" | "logreg" | (optional) "knn"
+NAME: str                  # "rf" | "gb" | "logreg" | "stacking" | "balanced_ensemble" | (optional) "knn"
 PARAM_GRID: dict           # keys use the pipeline step prefix, e.g. "clf__max_depth"
 SEARCH: str = "grid"       # "grid" or "random"
 N_ITER: int | None = None  # only for SEARCH == "random"
@@ -253,7 +253,9 @@ What `run()` does, in this order and nothing else: `load_split()` → `check_cv_
 
 ### 6.1 Comparison — `results/comparison.csv` (producer N3 via `src/compare.py`)
 One row per model found in `results/*/metrics.json`. Columns:
-`rank_by_cv, model, cv_macro_f1_mean, cv_macro_f1_std, test_accuracy, test_macro_f1, test_weighted_f1, test_balanced_accuracy, test_mcc, fit_seconds, recall_<label> (one column per label)`.
+`rank_by_cv, model, cv_macro_f1_mean, cv_macro_f1_std, test_accuracy, test_macro_f1, test_weighted_f1, test_balanced_accuracy, test_mcc, fit_seconds, recall_macro, recall_<label> (one column per label, `labels` order)`.
+
+`recall_macro` is the unweighted mean of the per-class recalls in `metrics.json` `test.per_class`, computed by `src/compare.py` (no change to `evaluate()`). It is a derived column: never typed, always recomputed from the per-class values. All five models (D3) must appear.
 Sorted by `cv_macro_f1_mean` descending; `rank_by_cv` starts at 1. `figures/comparison.png` (A) is a chart of this file.
 
 ### 6.2 Top features — `results/feature_importance.csv` (producer B3)

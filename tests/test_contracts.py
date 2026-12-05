@@ -58,7 +58,7 @@ PER_CLASS_KEYS = {"precision", "recall", "f1", "support"}
 COMPARISON_BASE = [
     "rank_by_cv", "model", "cv_macro_f1_mean", "cv_macro_f1_std", "test_accuracy",
     "test_macro_f1", "test_weighted_f1", "test_balanced_accuracy", "test_mcc",
-    "fit_seconds",
+    "fit_seconds", "recall_macro",
 ]
 EXPECTED_CARDS = {
     "proposal/01-title.md": "nafi",
@@ -428,8 +428,10 @@ class TestComparison:
             assert row["cv_macro_f1_mean"] == pytest.approx(data["cv"]["mean"])
             assert row["test_macro_f1"] == pytest.approx(data["test"]["macro_f1"])
             assert row["fit_seconds"] == pytest.approx(data["fit_seconds"])
-            for label in data["labels"]:
-                assert row[f"recall_{label}"] == pytest.approx(data["test"]["per_class"][label]["recall"])
+            recalls = [data["test"]["per_class"][label]["recall"] for label in data["labels"]]
+            assert row["recall_macro"] == pytest.approx(sum(recalls) / len(recalls))
+            for label, recall in zip(data["labels"], recalls):
+                assert row[f"recall_{label}"] == pytest.approx(recall)
 
 
 # ---------------------------------------------------------------- analysis (B3, C3, D3, A4, A6)
@@ -538,8 +540,10 @@ class TestSubmission:
         missing = [name for name in EXPECTED_CARDS if not (SLIDES / name).exists()]
         assert not missing, f"missing cards: {missing}"
 
-    def test_at_least_three_models_have_outputs(self):
-        assert len(model_names()) >= 3, f"only {model_names()} have results"
+    def test_all_five_models_have_outputs(self):
+        required = {"rf", "gb", "logreg", "stacking", "balanced_ensemble"}
+        missing = sorted(required - set(model_names()))
+        assert not missing, f"models without results/metrics.json: {missing}"
 
     def test_every_expected_output_file_is_present(self):
         expected = [
@@ -556,7 +560,7 @@ class TestSubmission:
         assert not missing, f"missing: {missing}"
 
     def test_model_cards_present(self):
-        missing = [n for n in ["rf", "gb", "logreg"] if not (ROOT / "docs" / "model-cards" / f"{n}.md").exists()]
+        missing = [n for n in model_names() if not (ROOT / "docs" / "model-cards" / f"{n}.md").exists()]
         assert not missing, f"missing model cards: {missing}"
 
     def test_joblib_files_are_gitignored(self):

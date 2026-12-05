@@ -20,6 +20,7 @@ BASE_COLUMNS = [
     "test_balanced_accuracy",
     "test_mcc",
     "fit_seconds",
+    "recall_macro",
 ]
 
 
@@ -45,8 +46,10 @@ def metrics_to_row(metrics: dict) -> dict:
         "test_mcc": test["mcc"],
         "fit_seconds": metrics["fit_seconds"],
     }
-    for label in metrics["labels"]:
-        row[f"recall_{label}"] = test["per_class"][label]["recall"]
+    recalls = [test["per_class"][label]["recall"] for label in metrics["labels"]]
+    row["recall_macro"] = sum(recalls) / len(recalls)
+    for label, recall in zip(metrics["labels"], recalls):
+        row[f"recall_{label}"] = recall
     return row
 
 
