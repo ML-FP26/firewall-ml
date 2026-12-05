@@ -1,0 +1,16 @@
+row_id,y_true,y_pred,source_port,destination_port,nat_source_port,nat_destination_port,bytes,bytes_sent,bytes_received,packets,elapsed_time_sec,pkts_sent,pkts_received
+690,deny,drop,56613,445,0,0,70,70,0,1,0,1,0
+1481,reset-both,deny,13968,29376,0,0,62,62,0,1,0,1,0
+2305,reset-both,deny,51779,31652,0,0,62,62,0,1,0,1,0
+2458,reset-both,deny,18017,25773,0,0,143,143,0,1,0,1,0
+2799,allow,deny,0,0,0,0,124,64,60,2,0,1,1
+3333,deny,drop,51963,445,0,0,66,66,0,1,0,1,0
+3900,reset-both,deny,40500,5618,0,0,146,146,0,1,0,1,0
+4426,deny,allow,55898,443,55898,443,1850,431,1419,5,0,3,2
+5417,reset-both,deny,11317,53563,0,0,143,143,0,1,0,1,0
+6446,deny,drop,49807,445,0,0,70,70,0,1,0,1,0
+6896,reset-both,deny,19983,18242,0,0,146,146,0,1,0,1,0
+7889,deny,drop,53380,445,0,0,70,70,0,1,0,1,0
+8408,deny,drop,57899,445,0,0,70,70,0,1,0,1,0
+10493,deny,drop,64518,445,0,0,70,70,0,1,0,1,0
+10986,reset-both,deny,25234,1,0,0,62,62,0,1,0,1,0
