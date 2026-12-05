@@ -7,11 +7,11 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 
 | ID | Task | Needs | Produces | Used by |
 |---|---|---|---|---|
-| D1 | Eval metrics + metrics slide card | decisions D1–D9 | `src/metrics.py`, `docs/slides/proposal/05-metrics.md` | N2, B2, C2, D2 and every result |
+| D1 | Eval metrics + metrics slide card (Recall & Weighted-F1 focus) | decisions D1–D9 | `src/metrics.py`, `docs/slides/proposal/05-metrics.md` | N2, B2, B7, C2, C7, D2 and every result |
 | D2 | LogReg baseline | A2, C1, D1, N2 | `src/models/logreg.py`, `results/logreg/*`, `docs/model-cards/logreg.md` | N3, D3 |
-| D3 | Error analysis | B2, C2, D2, N3 | `results/per_class_recall.csv`, `results/misclassified_best.csv`, `figures/confusion_*.png`, `reports/error_analysis.md` | D4, D5, B5 |
-| D4 | README section | D2, D3 | `docs/readme/05-findings.md` | N5 |
-| D5 | Where-models-fail demo card | D3 | `docs/slides/demo/04-where-models-fail.md` | N6 |
+| D3 | Error analysis & Confusion Matrices (all 5 models) | B2, B7, C2, C7, D2, N3 | `results/per_class_recall.csv`, `results/misclassified_best.csv`, `figures/confusion_*.png`, `reports/error_analysis.md` | D4, D5, B5 |
+| D4 | README section (`05-findings.md`) | D2, D3 | `docs/readme/05-findings.md` | N5 |
+| D5 | Where-models-fail demo card (Confusion Matrix & Recall) | D3 | `docs/slides/demo/04-where-models-fail.md` | N6 |
 | D6 | Lesson line | your experience | `docs/lessons/d.md` | N6 |
 
 ---
@@ -22,7 +22,7 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 
 **Outputs**
 - `src/metrics.py` exactly per `00` §4.2: `evaluate(y_true, y_pred, labels) -> dict` and `save_metrics(d, path)`.
-- `docs/slides/proposal/05-metrics.md`: which metrics, and why macro-F1 is primary, in slide-card format.
+- `docs/slides/proposal/05-metrics.md`: which metrics, why **Recall** (especially `recall_reset-both` & macro recall) is the most important evaluation metric for firewall risk, how **Weighted-F1** reflects real traffic proportions alongside Macro-F1, and why the **Confusion Matrix** is essential, in slide-card format.
 
 **Guarantees**
 - `evaluate()` returns exactly the `"test"` block of `metrics.json` (`00` §5.2): `accuracy, macro_f1, weighted_f1, balanced_accuracy, mcc, per_class{precision,recall,f1,support}, confusion_matrix`.
@@ -69,14 +69,14 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 **Outputs** (schemas in `00` §6.4)
 - `results/per_class_recall.csv` (`model, label, precision, recall, f1, support`).
 - `results/misclassified_best.csv` (`row_id, y_true, y_pred, <FEATURES...>`) for the CV-best model.
-- `figures/confusion_<model>.png`, one per model, row-normalised, with clean axis labels.
+- `figures/confusion_<model>.png`, one per model across **all 5 models** (`rf`, `gb`, `logreg`, `stacking`, `balanced_ensemble`), row-normalised (plus raw counts annotated), with clean axis labels.
 - `reports/error_analysis.md`.
 
 **Guarantees**
 - The report answers three questions, each with evidence from a file in `results/`:
-  1. **Which class do the models get wrong, and how badly?** (per-class recall across models)
+  1. **Which class do the models get wrong, and how badly?** (per-class **Recall** and **Confusion Matrix** across all 5 models — explicitly comparing whether `stacking` and `balanced_ensemble` reduce `reset-both` → `deny` false negatives compared to `rf`, `gb`, `logreg`)
   2. **Why?** Compare feature distributions of the misclassified rows with correctly classified rows of the true class and of the predicted class. Say what looks different (or that nothing does, which is a finding too).
-  3. **What would help?** One or two concrete, honest suggestions (for example more data for the rare class, a different threshold, a feature that is missing).
+  3. **What is the metric trade-off and what would help?** Contrast **Recall** improvements on `reset-both` against **Weighted-F1** and majority-class precision, plus one or two concrete suggestions.
 - Includes how many test rows each class has, so nobody over-reads a rate based on a handful of rows.
 - No number is typed by hand; every figure comes from the files above.
 - Nothing here feeds back into model selection.
@@ -86,11 +86,11 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 ---
 
 ## D4 — README section
-`docs/readme/05-findings.md`: the baseline card, where the models fail, honest limitations. Numbers from `results/`.
+`docs/readme/05-findings.md`: the baseline card, where the models fail (all 5 models), **Confusion Matrix** & **Recall** before/after the 2 new ensemble/stacking models, **Weighted-F1** stability vs rare-class recall, and honest limitations. Numbers from `results/`.
 
 ## D5 — Where-models-fail demo card
-**Input:** `reports/error_analysis.md` and the confusion figures.
-**Output:** `docs/slides/demo/04-where-models-fail.md` in slide-card format: the one confusion matrix that tells the story, the failing class with its test support, one reason, one idea to improve.
+**Input:** `reports/error_analysis.md` and the confusion figures for all 5 models.
+**Output:** `docs/slides/demo/04-where-models-fail.md` in slide-card format: side-by-side **Confusion Matrix** insight (standard models vs `stacking`/`balanced_ensemble` on `reset-both`), the failing class with its test support, why **Recall** is the key metric here, impact on **Weighted-F1**, and **"Apa yang mau ditekankan"** in the final presentation.
 
 ## D6 — Lesson line
 `docs/lessons/d.md`: one honest lesson, 2–3 sentences.
@@ -124,3 +124,12 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 1. Give an example where accuracy is high but the model is bad, using our data.
 2. Read one row of the confusion matrix out loud.
 3. What are precision and recall, and when would you prefer one over the other for a firewall?
+4. Why is **Recall** the most important metric for `reset-both`, and how do **Weighted-F1** and **Confusion Matrix** complement it?
+
+---
+
+## PRD Changelog (Dokumentasi Perubahan)
+
+| Tanggal | Bagian yang Berubah | Detail Perubahan | Alasan |
+|---|---|---|---|
+| 2026-12-05 | `Tasks`, `D1`, `D3`, `D4`, `D5`, `Explain it without notes` | 1. **D1 (`05-metrics.md`):** Menetapkan **Recall** sebagai fokus evaluasi paling penting (risiko missed detection `reset-both`), mendampingi **Weighted-F1** (kinerja sesuai proporsi traffic) & **Confusion Matrix**.<br>2. **D3 (`error_analysis.md` & `confusion_*.png`):** Diperluas ke **5 model** (`rf`, `gb`, `logreg`, `stacking`, `balanced_ensemble`), membandingkan Confusion Matrix sebelum & sesudah 2 model baru fokus `reset-both`.<br>3. **D4 & D5:** Menambahkan hasil trade-off Recall vs Weighted-F1, bukti Confusion Matrix, dan poin penekanan ("Apa yang mau ditekankan"). | Pembagian adil 5 keputusan baru ML (evaluasi Recall terpenting, Weighted-F1, Confusion Matrix untuk 5 model, dan narasi temuan error). |
