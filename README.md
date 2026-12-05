@@ -1,0 +1,322 @@
+# Internet Firewall Data: Multiclass Classification
+
+Group 6 project for Pembelajaran Mesin (Machine Learning).
+
+## Problem
+
+A firewall decides what to do with every network connection it sees. This project predicts that decision, the `action` column, from the other 11 columns of the connection record. It is a multiclass classification task, and it uses classical machine learning only (no deep learning).
+
+Some classes are much rarer than others. Models are tuned and compared by **macro-F1** through cross-validation, which gives every class the same weight. For reporting, **recall** is the headline — `recall_macro` and `recall_reset-both` first — because a missed rare action is the expensive error in a firewall. **Weighted-F1** (overall traffic-weighted stability) and the **confusion matrix** are reported next to it, plus accuracy, balanced accuracy, MCC, and per-class precision/recall/F1.
+
+## Dataset
+
+UCI Machine Learning Repository, *Internet Firewall Data* (id 542), DOI [10.24432/C5131M](https://doi.org/10.24432/C5131M), licensed under CC BY 4.0. We thank UCI and the dataset creators for making it available.
+
+## Team
+
+| Slice | Name | NRP | GitHub |
+|---|---|---|---|
+| Captain: repo, runner, integration, submission | Muhamad Nafi' Mulyo | 5054251005 | [nafi-mly](https://github.com/nafi-mly) |
+| A: data, freeze, leakage audit | Bima Satriawan | 5054251031 | [Bima-031](https://github.com/Bima-031) |
+| B: Random Forest, stacking ensemble, top features | Ahmad Zaki Fauzan Nabil | 5054251044 | [ahmadnabil000](https://github.com/ahmadnabil000) |
+| C: CV protocol, Gradient Boosting, balanced ensemble, imbalance test | Muhammad Nazwar Fakhrurrozy | 5054251040 | [najwarjombi](https://github.com/najwarjombi) |
+| D: metrics, Logistic Regression, error analysis | Rayyan Binar Ramadhan | 5054251025 | [rayyanbr](https://github.com/rayyanbr) |
+
+## Data
+
+Owner: A (Bima Satriawan)
+Sources: `results/counts.json`, `data/processed/freeze.json`
+
+### Dataset
+
+UCI Machine Learning Repository — *Internet Firewall Data* (id 542), DOI [10.24432/C5131M](https://doi.org/10.24432/C5131M), CC BY 4.0. See the overview section for the full credit.
+
+Each row is one network connection record captured by a firewall. The firewall inspects the connection and assigns one of four actions: **allow**, **deny**, **drop**, or **reset-both**. Our task is to predict that action from the 11 numeric columns that describe the connection.
+
+### What is in the data
+
+| Property | Value |
+|---|---|
+| Raw rows | 65,532 |
+| Columns | 12 (11 features + 1 label) |
+| Features | All integer: source/destination ports, NAT ports, byte counts, packet counts, elapsed time |
+| Label column | `Action` (one of: allow, deny, drop, reset-both) |
+| Missing cells | 0 |
+| Exact duplicate rows | 8,362 (12.76 %) |
+
+Class distribution in the raw file (from `results/counts.json`):
+
+| Class | Count | Share |
+|---|---|---|
+| allow | 37,640 | 57.44 % |
+| deny | 14,987 | 22.87 % |
+| drop | 12,851 | 19.61 % |
+| reset-both | 54 | 0.08 % |
+
+`reset-both` is extremely rare. Per the shared contract, **CV macro-F1** is the primary tuning and model-selection metric because it weights every class equally. We also emphasize **`reset-both` recall** as the key class-specific diagnostic, **weighted-F1** for performance across the observed traffic proportions, and the **confusion matrix** to show which classes receive missed predictions.
+
+### Cleaning and split
+
+Steps, in this exact order (from `data/processed/freeze.json`):
+
+1. **Remove exact duplicates.** 8,362 rows with identical values in all 12 columns are removed before the split. Without this step, copies of test rows could appear in training, inflating the score.
+2. **Stratified 80/20 split.** `random_state=42`. Stratification keeps each class's proportion the same in train and test. After dedupe: 57,170 rows → **45,736 train / 11,434 test**.
+3. **Freeze.** The resulting `train.csv` and `test.csv` are written once and their SHA-256 checksums stored in `freeze.json`. `load_split()` verifies the checksums on every load and raises an error if either file has changed.
+
+9 conflicting feature groups were found (same 11 features, different label). These are retained and reported; they represent a structural limit on achievable accuracy.
+
+### Imbalance note
+
+After dedupe, `reset-both` has 54 rows total (~43 train, ~11 test). The split is CV-feasible (43 ≥ 5 folds), but test-set estimates for this class have high variance. Per-class recall is reported for every model so this is always visible.
+
+The rare class has sparse examples and overlapping feature ranges with `deny`, which makes its detection a particular challenge; the detailed data profile and reproducible calculations are in `reports/data_findings.md`. Model-specific confusion matrices are needed to determine which models actually confuse these classes.
+
+## Method, Tree Ensembles, and Feature Analysis
+
+Owner: B (Ahmad Zaki Fauzan Nabil)  
+Sources: `results/rf/metrics.json`, `results/rf/best_params.json`, `results/stacking/metrics.json`, `results/stacking/best_params.json`, `results/feature_importance.csv`
+
+### Pipeline and Shared Protocol
+
+All five models (`rf`, `gb`, `logreg`, `stacking`, `balanced_ensemble`) follow the workflow in `figures/flowchart.png`:
+
+1. **Deduplication and split:** Exact duplicates are removed before splitting (`65,532` → `57,170` rows), followed by a stratified 80/20 split (`45,736` train / `11,434` test, `random_state=42`).
+2. **CV tuning and single test evaluation:** Hyperparameters are tuned strictly on the training split via 5-fold `StratifiedKFold(shuffle=True, random_state=42)` optimizing `f1_macro`. After selecting the best parameters by CV mean, each model is refit on all training rows and scored **once** on the frozen test set.
+
+### Why Recall and Weighted-F1 Matter for Firewall Models
+
+Accuracy alone is misleading on this dataset because `allow` accounts for 57.44 % of raw traffic while `reset-both` is 0.08 % (11 test rows). Reporting **Macro Recall** and per-class **Recall** (especially `recall_reset-both`) exposes whether rare security actions are actually detected, while **Weighted-F1** ensures that boosting rare-class sensitivity does not collapse precision or recall on dominant `allow`, `deny`, and `drop` traffic.
+
+### Random Forest Model (`rf`)
+
+Random Forest builds an ensemble of decorrelated decision trees via bootstrap aggregation, capturing non-linear interactions across raw numeric port, byte, and duration features without requiring feature scaling.
+
+Best parameters (`results/rf/best_params.json`, `RandomizedSearchCV`, `N_ITER = 20`):
+- `clf__n_estimators`: `200`, `clf__max_depth`: `20`, `clf__min_samples_leaf`: `2`, `clf__max_features`: `0.5`, `clf__class_weight`: `"balanced_subsample"`
+
+Test performance (`results/rf/metrics.json`):
+- **CV Macro-F1 (mean ± std):** `0.8655 ± 0.0425`
+- **Test Accuracy:** `0.9987` · **Weighted-F1:** `0.9985` · **Macro-F1:** `0.8818` · **Balanced Accuracy (Macro Recall):** `0.8398` · **MCC:** `0.9974`
+- **Per-class recall:** `allow` `0.9999`, `deny` `0.9956`, `drop` `1.0000`, `reset-both` `0.3636` (4/11 caught; 7/11 misclassified as `deny`).
+
+### Stacking Ensemble Model (`stacking`)
+
+To improve `reset-both` detection, `stacking` combines three class-weighted base learners—`RandomForestClassifier`, `HistGradientBoostingClassifier`, and a scaled `LogisticRegression` pipeline—under a `LogisticRegression(class_weight="balanced")` meta-learner trained strictly on 5-fold out-of-fold probabilities (`stack_method="predict_proba"`).
+
+Best parameters (`results/stacking/best_params.json`, `RandomizedSearchCV`, `N_ITER = 4`):
+- `clf__rf__n_estimators`: `100`, `clf__gb__learning_rate`: `0.05`, `clf__final_estimator__C`: `0.1`
+
+Test performance (`results/stacking/metrics.json`):
+- **CV Macro-F1 (mean ± std):** `0.7887 ± 0.0064`
+- **Test Accuracy:** `0.9945` · **Weighted-F1:** `0.9961` · **Macro-F1:** `0.8011` · **Balanced Accuracy (Macro Recall):** `0.9226` · **MCC:** `0.9892`
+- **Per-class recall:** `allow` `0.9999`, `deny` `0.9633`, `drop` `1.0000`, **`reset-both` `0.7273`** (8/11 caught; 3/11 misclassified as `deny`).
+- **Trade-off:** Stacking doubles `reset-both` recall relative to standalone `rf` while keeping Weighted-F1 at `0.9961`, at the cost of 51 `deny` rows and 1 `allow` row flagged as `reset-both` (`reset-both` precision `0.1333`).
+
+### Feature Importance (`rf`)
+
+Evaluated on the test set (`results/feature_importance.csv`, `figures/feature_importance.png`) using Gini impurity importance (MDI) and permutation importance (`scoring="f1_macro"`, `n_repeats=10`, `random_state=42`):
+
+| Rank | Feature | Permutation Importance Mean | Impurity Importance |
+|:---:|---|:---:|:---:|
+| 1 | `elapsed_time_sec` | 0.4094 | 0.1929 |
+| 2 | `destination_port` | 0.3794 | 0.3668 |
+| 3 | `bytes` | 0.0539 | 0.0859 |
+| 4 | `bytes_sent` | 0.0539 | 0.0957 |
+| 5 | `source_port` | 0.0475 | 0.1050 |
+
+`elapsed_time_sec` and `destination_port` drive overall firewall classification because blocked connections (`deny`, `drop`, `reset-both`) typically terminate at `0` seconds while `allow` traffic stays open. However, because `deny` and `reset-both` share zero-second durations and high destination ports, models rely heavily on subtle `bytes` and `bytes_sent` differences—explaining why `reset-both` is most frequently confused with `deny`.
+
+## Results
+
+### Comparison Table
+
+Source: `results/comparison.csv`
+
+| Rank (by CV) | Model | CV macro-F1 (mean ± std) | Test Accuracy | Test macro-F1 | Fit Time (s) | recall\_allow | recall\_deny | recall\_drop | recall\_reset-both |
+|:---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | **rf** | 0.8655 ± 0.0425 | 0.9987 | 0.8818 | 1.35 | 0.9999 | 0.9956 | 1.0000 | 0.3636 |
+| 2 | **gb** | 0.8465 ± 0.0325 | 0.9985 | 0.8252 | 3.77 | 1.0000 | 0.9950 | 1.0000 | 0.1818 |
+
+> Note: `logreg` results will be added once training is complete.
+
+---
+
+### Best Model and Why
+
+The best model is chosen by **CV macro-F1 mean** (Decision D8), never by test score.
+
+RF ranks 1st with CV macro-F1 = **0.8655 ± 0.0425**, versus GB at **0.8465 ± 0.0325**. The gap between them is **0.019**, which is smaller than RF's own CV standard deviation (0.0425). This means the two models are **statistically tied** — the difference is within normal fold-to-fold variation and cannot be called a real win.
+
+The tie-break favours **RF** because:
+- RF is simpler (bagging, no sequential dependency) and less sensitive to hyperparameters
+- RF trains faster (1.35 s vs 3.77 s)
+- RF has better recall on the rare `reset-both` class (0.36 vs 0.18)
+
+---
+
+### Gradient Boosting Model Card
+
+Model: `HistGradientBoostingClassifier` — builds decision trees sequentially, each correcting errors of the previous ones. Chosen over classic `GradientBoostingClassifier` for speed on tens of thousands of rows.
+
+**Best parameters** (from `results/gb/best_params.json`):
+
+| Parameter | Value |
+|---|---:|
+| `clf__learning_rate` | 0.03 |
+| `clf__max_iter` | 400 |
+| `clf__max_leaf_nodes` | 31 |
+| `clf__min_samples_leaf` | 50 |
+| `clf__l2_regularization` | 0 |
+
+**Test-set performance** (from `results/gb/metrics.json`):
+
+| Metric | Value |
+|---|---:|
+| Train rows / Test rows | 45,736 / 11,434 |
+| CV macro-F1 (mean ± std) | 0.8465 ± 0.0325 |
+| Test accuracy | 0.9985 |
+| Test macro-F1 | 0.8252 |
+| Test weighted-F1 | 0.9982 |
+| Balanced accuracy | 0.7942 |
+| MCC | 0.9971 |
+
+**Per-class recall on test set:**
+
+| Class | Recall | Support |
+|---|---:|---:|
+| allow | 1.0000 | 7,488 |
+| deny | 0.9950 | 1,608 |
+| drop | 1.0000 | 2,327 |
+| **reset-both** | **0.1818** | **11** |
+
+The model excels on the three dominant classes but struggles with `reset-both` (only 11 test samples). High accuracy is misleading here — macro-F1 and per-class recall tell the honest story.
+
+---
+
+### Imbalance Test Result
+
+Source: `results/imbalance_ablation.csv`
+
+| Variant | CV macro-F1 (mean ± std) | Test macro-F1 | recall\_allow | recall\_deny | recall\_drop | recall\_reset-both |
+|---|---:|---:|---:|---:|---:|---:|
+| `none` | 0.8465 ± 0.0325 | 0.8252 | 1.0000 | 0.9950 | 1.0000 | 0.1818 |
+| `class_weight_balanced` | 0.8090 ± 0.0115 | 0.8183 | 0.9999 | 0.9826 | 1.0000 | 0.4545 |
+
+**Conclusion:** Class weighting (`balanced`) roughly doubled recall on the rare `reset-both` class (0.18 → 0.45), but at the cost of a lower CV macro-F1 (0.8465 → 0.8090) and slightly reduced `deny` recall (0.9950 → 0.9826). Whether this trade-off is worthwhile depends on the deployment context — a firewall operator prioritising detection of rare resets would prefer `balanced`; one optimising overall macro-F1 would prefer `none`. The best model is chosen by CV score (Decision D8), so `none` wins by that criterion.
+
+The imbalance ablation figure is at `figures/imbalance_ablation.png`.
+
+## Findings: Baseline and Where Models Fail
+
+Sources: `results/logreg/metrics.json`, `results/comparison.csv`, `results/per_class_recall.csv`, `results/{rf,gb,logreg,stacking,balanced_ensemble}/metrics.json`, `results/feature_importance.csv`, `reports/error_analysis.md`
+
+### Logistic Regression Baseline
+
+The scaled Logistic Regression baseline is a simple linear reference. Its CV macro-F1 mean is `0.7380`; test weighted-F1 is `0.9900`. That weighted score looks strong, but its `reset-both` recall is `0.0000` on a test support of only 11, so it misses every `reset-both` example. The exact test metrics are in `results/logreg/metrics.json`.
+
+### Where the Models Fail
+
+The table follows the CV ranking in `results/comparison.csv`; test results are reported, not used to choose the model. The false-negative and false-positive counts come from each model's confusion matrix.
+
+| Model (CV rank) | CV macro-F1 | Macro recall | `reset-both` recall | `reset-both` to `deny` FN / support | `deny` to `reset-both` FP | Weighted-F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| `rf` (1) | 0.8655 | 0.8398 | 0.3636 | 7 / 11 | 0 | 0.9985 |
+| `balanced_ensemble` (2) | 0.8583 | 0.8842 | 0.5455 | 5 / 11 | 6 | 0.9984 |
+| `gb` (3) | 0.8465 | 0.7942 | 0.1818 | 9 / 11 | 0 | 0.9982 |
+| `stacking` (4) | 0.7887 | 0.9226 | 0.7273 | 3 / 11 | 51 | 0.9961 |
+| `logreg` (5) | 0.7380 | 0.7363 | 0.0000 | 9 / 11 | 0 | 0.9900 |
+
+The standard models often confuse `reset-both` with `deny`. Stacking and the balanced ensemble reduce those misses, but the gain is not free: stacking's higher rare-class recall comes with more `deny` false positives and lower weighted-F1 than `rf`. The balanced ensemble makes a smaller recall gain while keeping weighted-F1 close to `rf`. `allow` precision stays high; the main visible cost is the increase in `deny` rows assigned to `reset-both`.
+
+Feature comparisons for the CV-best model show overlap between missed `reset-both` rows and correctly classified `deny` rows, especially in elapsed-time and packet-count behavior. Byte-related features provide some separation but not a reliable boundary. This is consistent with the ranking in `results/feature_importance.csv`; it does not establish a causal explanation.
+
+### Limitations
+
+Only 11 `reset-both` rows are in the test set, so its recall is sensitive to a small number of cases. The figures in `reports/error_analysis.md` show row-normalized confusion rates together with raw counts. More representative `reset-both` examples would make evaluation more informative. Keep model selection on CV; do not use these test results to tune thresholds or choose a model.
+
+## How to run
+
+### On your machine
+
+```bash
+git clone https://github.com/ML-FP26/firewall-ml.git
+cd firewall-ml
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -m src.data_fetch            # downloads data/raw/firewall.csv
+python -m src.data               # cleans, deduplicates, and writes data/processed/
+```
+
+Verify the data contracts pass:
+
+```bash
+pytest tests -k "counts or data"    # counts.json + frozen split checks
+```
+
+Train and evaluate each model. Every run writes its files to `results/<model>/`.
+
+```bash
+python -m src.runner rf
+python -m src.runner gb
+python -m src.runner logreg
+python -m src.runner stacking
+python -m src.runner balanced_ensemble
+```
+
+Add `--use-saved-params` to skip the search and refit from the saved `best_params.json`. This is much faster.
+
+Build the comparison table, ranked by cross-validated macro-F1:
+
+```bash
+python -m src.compare               # writes results/comparison.csv
+```
+
+The analysis files — `results/feature_importance.csv`, `results/imbalance_ablation.csv`, `results/per_class_recall.csv`, `results/misclassified_best.csv`, the confusion matrices — are committed under `results/` and `figures/`. The notebook reads them directly; `pytest tests -k analysis` checks their schemas.
+
+### Check everything
+
+```bash
+pytest tests                        # all contract tests
+pytest tests -k results             # one group: data, counts, protocol, metrics, results, comparison, analysis, slides
+```
+
+### Rebuild this README
+
+```bash
+python tools/merge_readme.py        # merges docs/readme/*.md into README.md
+```
+
+### On Google Colab
+
+Open `notebooks/final_project.ipynb` and run all cells. The first cell clones this repository, installs `requirements.txt` and sets up the path, so no manual steps are needed. Set `RETRAIN_SEARCH = True` in the setup section only if you want the full search instead of the fast refit.
+
+## Team and credits
+
+### Who owned what
+
+| Person | Slice | Main outputs |
+|---|---|---|
+| Muhamad Nafi' Mulyo | Captain | repo, `src/runner.py`, `src/compare.py`, tests, notebook, README, slide assembly |
+| Bima Satriawan | A: data | `src/data.py`, data freeze, `results/counts.json`, leakage audit, data findings |
+| Ahmad Zaki Fauzan Nabil | B: Random Forest and stacking | `src/models/rf.py`, `src/models/stacking.py`, feature importance, RF and stacking model cards, method slide |
+| Muhammad Nazwar Fakhrurrozy | C: protocol, boosting and balanced ensemble | `src/protocol.py`, `src/models/gb.py`, `src/models/balanced_ensemble.py`, imbalance test, GB and balanced-ensemble model cards |
+| Rayyan Binar Ramadhan | D: baseline and errors | `src/metrics.py`, `src/models/logreg.py`, error analysis, baseline model card |
+
+Each person worked on their own branch and opened a pull request to `main`. The captain reviewed and merged. Work between people passes only through the files and functions defined in `docs/00-shared-contracts.md`.
+
+### Lessons learned
+
+- **Bima (A):** delete exact duplicates before splitting, and hash the frozen split so any later data change is detected instead of silently invalidating results.
+- **Zaki (B):** Gini/impurity importance was visibly biased toward high-cardinality port numbers, so permutation importance on macro-F1 was needed to show that connection duration and destination port actually drive the decisions.
+- **Nazwar (C):** class weighting makes the model recognise the rare class more often, but that does not automatically raise CV macro-F1 — imbalance handling has to be judged with CV score and per-class recall together.
+- **Rayyan (D):** near-perfect accuracy can hide a model that misses the rare class almost every time; comparing macro-F1 against per-class recall made the baseline's limits obvious.
+- **Nafi (captain):** a contract only exists if a test enforces it, and generated artifacts such as `results/comparison.csv` must be regenerated from `metrics.json` rather than hand-merged.
+
+### How AI was used
+
+Claude Code scaffolded the code and documents from the written specifications in `docs/prd/`. Each member reviewed, ran and can explain their own slice, and the tests in `tests/` check that every part meets its contract.
+
+### References
+
+- UCI Machine Learning Repository, *Internet Firewall Data* (id 542). DOI 10.24432/C5131M. CC BY 4.0.
+- Pedregosa et al., *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2011.
