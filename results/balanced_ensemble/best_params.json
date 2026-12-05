@@ -1,0 +1,12 @@
+{
+  "clf__weights": [
+    1,
+    1,
+    1
+  ],
+  "clf__hgb__max_iter": 300,
+  "clf__hgb__learning_rate": 0.05,
+  "clf__et__n_estimators": 200,
+  "clf__brf__n_estimators": 200,
+  "clf__brf__max_depth": null
+}
