@@ -105,6 +105,25 @@ After removing 8,362 duplicates (from `data/processed/freeze.json`):
 | drop | 11,635 |
 | reset-both | 54 |
 
-**Implication for metric choice:** `reset-both` is extremely rare (54 rows, 0.08 % of the raw data, unchanged after dedupe because nearly none of its rows were duplicates). Accuracy would mask a model that never predicts `reset-both` — it could score >99 % accuracy simply by ignoring the class. For this reason the **primary metric is macro-F1**, which gives every class equal weight. Per-class precision, recall and F1 are reported alongside, so the behaviour on `reset-both` is always visible.
+**Implication for metric choice:** `reset-both` is extremely rare (54 rows, 0.08 % of the raw data, unchanged after dedupe). Accuracy can hide poor performance on it because the majority classes dominate the total. Per the shared contract, **CV macro-F1 remains the primary tuning and model-selection metric**; **recall for `reset-both`** is the most important class-specific diagnostic, **weighted-F1** shows performance weighted by observed class frequencies, and the **confusion matrix** shows which actions receive missed `reset-both` predictions. These measures complement one another rather than replacing the agreed CV selection rule.
 
 **Implication for the split:** stratified splitting keeps `reset-both` in both train and test at approximately its natural proportion. With 54 rows total and a 80/20 split: ~43 train, ~11 test. This is enough for 5-fold CV (`check_cv_feasible()` passes), but the CV estimate for this class will have high variance given the small support.
+
+## 7. `reset-both` profile and `deny` overlap
+
+After deduplication, `reset-both` has 54 rows and `deny` has 8,042 rows (about 149 `deny` rows per `reset-both` row; source: `data/processed/freeze.json`). No `reset-both` feature signature is an exact match for a `deny` signature (0 of 54; calculation below). The challenge is therefore not exact cross-label duplicates between these two classes, but severe class scarcity and overlapping marginal feature values.
+
+Selected class profiles, calculated on the deduplicated raw table:
+
+| Feature | `reset-both` (min / median / max) | `deny` (min / median / max) | `reset-both` / `deny` central or range overlap |
+|---|---:|---:|---|
+| `Source Port` | 1,024 / 22,207.5 / 64,461 | 0 / 44,246.5 / 65,529 | The observed `reset-both` range is inside the `deny` range. |
+| `Destination Port` | 1 / 25,773 / 61,248 | 0 / 35,440 / 65,504 | The middle half overlaps from 22,114 to 34,021. |
+| `Bytes` | 62 / 145 / 293 | 60 / 66 / 1,850 | The observed ranges overlap from 62 to 293, although the medians differ. |
+| `NAT Source Port` | 0 / 0 / 64,014 | 0 / 0 / 62,347 | Zero for 42/54 `reset-both` rows and 8,030/8,042 `deny` rows. |
+| `Bytes Received` | 0 / 0 / 70 | 0 / 0 / 1,419 | Zero for 42/54 `reset-both` rows and 8,034/8,042 `deny` rows. |
+| `Elapsed Time (sec)` | 0 / 0 / 1 | 0 / 0 / 1 | Zero for 47/54 `reset-both` rows and 8,040/8,042 `deny` rows. |
+
+This is a mixed signal: some byte values differ centrally, while common port ranges overlap and several low-volume/zero-heavy features have the same medians. With only 54 examples, a general model has little evidence for the rare class and can plausibly assign ambiguous cases to the much more common `deny` class. These data patterns motivate evaluating class-aware stacking and balanced-ensemble approaches; they do not prove that any particular model makes that error or that an ensemble will fix it. The model-level confusion matrices and recall results must establish that separately.
+
+**Reproducible calculations:** read `data/raw/firewall.csv`, lowercase `Action`, then run `df = df.drop_duplicates()` and `features = [column for column in df.columns if column != "Action"]`. The profile table is `df.groupby("Action")[features].agg(["min", "median", "max"])`; quartiles are `df.groupby("Action")[features].quantile([0.25, 0.75])`. Exact cross-class feature-signature overlap is `len(set(map(tuple, df.loc[df.Action == "reset-both", features].to_numpy())) & set(map(tuple, df.loc[df.Action == "deny", features].to_numpy())))`, which returns 0. Zero frequencies are `df.groupby("Action")[["NAT Source Port", "Bytes Received", "Elapsed Time (sec)"]].apply(lambda group: group.eq(0).sum())`.

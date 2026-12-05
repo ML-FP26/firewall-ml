@@ -29,7 +29,7 @@ Class distribution in the raw file (from `results/counts.json`):
 | drop | 12,851 | 19.61 % |
 | reset-both | 54 | 0.08 % |
 
-`reset-both` is extremely rare. For this reason **macro-F1** is the primary metric: it weights every class equally, so the model cannot hide poor performance on the rare class behind overall accuracy.
+`reset-both` is extremely rare. Per the shared contract, **CV macro-F1** is the primary tuning and model-selection metric because it weights every class equally. We also emphasize **`reset-both` recall** as the key class-specific diagnostic, **weighted-F1** for performance across the observed traffic proportions, and the **confusion matrix** to show which classes receive missed predictions.
 
 ### Cleaning and split
 
@@ -45,4 +45,4 @@ Steps, in this exact order (from `data/processed/freeze.json`):
 
 After dedupe, `reset-both` has 54 rows total (~43 train, ~11 test). The split is CV-feasible (43 ≥ 5 folds), but test-set estimates for this class have high variance. Per-class recall is reported for every model so this is always visible.
 
-For further detail see `reports/data_findings.md`.
+The rare class has sparse examples and overlapping feature ranges with `deny`, which makes its detection a particular challenge; the detailed data profile and reproducible calculations are in `reports/data_findings.md`. Model-specific confusion matrices are needed to determine which models actually confuse these classes.
