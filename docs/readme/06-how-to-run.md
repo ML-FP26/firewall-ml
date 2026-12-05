@@ -48,6 +48,7 @@ pytest tests -k results             # one group: data, counts, protocol, metrics
 
 ```bash
 python tools/merge_readme.py        # merges docs/readme/*.md into README.md
+python tools/build_demo_deck.py     # rebuilds docs/slides/demo.pptx from results/
 ```
 
 ### On Google Colab
