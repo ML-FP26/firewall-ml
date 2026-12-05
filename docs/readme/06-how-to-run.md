@@ -23,6 +23,8 @@ Train and evaluate each model. Every run writes its files to `results/<model>/`.
 python -m src.runner rf
 python -m src.runner gb
 python -m src.runner logreg
+python -m src.runner stacking
+python -m src.runner balanced_ensemble
 ```
 
 Add `--use-saved-params` to skip the search and refit from the saved `best_params.json`. This is much faster.
@@ -33,7 +35,7 @@ Build the comparison table, ranked by cross-validated macro-F1:
 python -m src.compare               # writes results/comparison.csv
 ```
 
-<!-- TODO(nafi): add the commands for feature importance, the imbalance test and the error analysis once B, C and D define them. -->
+The analysis files — `results/feature_importance.csv`, `results/imbalance_ablation.csv`, `results/per_class_recall.csv`, `results/misclassified_best.csv`, the confusion matrices — are committed under `results/` and `figures/`. The notebook reads them directly; `pytest tests -k analysis` checks their schemas.
 
 ### Check everything
 
