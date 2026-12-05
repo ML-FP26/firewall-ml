@@ -9,7 +9,7 @@ You own the skeleton everything plugs into: the repo, the runner that trains any
 |---|---|---|---|---|
 | N1 | Repo, env, raw data fetch | nothing | repo, `requirements.txt`, `data/raw/firewall.csv` | A1, A2 |
 | N2 | Scaffold: runner, compare, tests, notebook skeleton, merge tool | contracts in `00` | `src/runner.py`, `src/compare.py`, `tests/`, `notebooks/final_project.ipynb`, `tools/merge_readme.py` | B2, C2, D2, everyone's "done" check |
-| N3 | Comparison | `results/*/metrics.json` | `results/comparison.csv` | A6, C5, D3, N4 |
+| N3 | Comparison (5 models, Recall & Weighted-F1 focus) | `results/*/metrics.json` | `results/comparison.csv` | A6, C5, D3, N4 |
 | N4 | Notebook polish | N3, B3, C3, D3 | final `notebooks/final_project.ipynb` | N7 |
 | N5 | README merge | all `docs/readme/*` | `README.md` | N7 |
 | N6 | Slide cards + assembly | all cards | `docs/slides/proposal/01-title.md`, `docs/slides/demo/05-task-split-lessons.md`, the two decks | N7 |
@@ -70,7 +70,7 @@ You own the skeleton everything plugs into: the repo, the runner that trains any
 
 **Inputs:** `results/*/metrics.json` (one per model).
 **Outputs:** `results/comparison.csv` per `00` §6.1.
-**Guarantees:** rows are ranked by `cv_macro_f1_mean`, never by test score; one `recall_<label>` column per label; no number is retyped.
+**Guarantees:** rows include all 5 models (`rf`, `gb`, `logreg`, `stacking`, `balanced_ensemble`); columns explicitly surface **recall** (`recall_macro`, `recall_<label>` especially `recall_reset-both`), **`test_weighted_f1`**, and **`cv_macro_f1_mean`**; `CONTRACT_CHANGES.md` is updated first if comparison schema/ranking rules change; no number is retyped.
 **Done when:** `python -m src.compare` runs and `pytest tests -k comparison` passes.
 
 ---
@@ -84,7 +84,7 @@ You own the skeleton everything plugs into: the repo, the runner that trains any
 - Every section opens with a 2–3 sentence markdown explanation: what we are doing and why.
 - Every figure is loaded from `figures/` or built by a `src/` function; every number comes from `results/`.
 - No cell longer than about 25 lines; no commented-out code; no leftover debug prints; consistent naming.
-- Section 6 shows feature importance (B3), the imbalance test (C3), and the error analysis (D3) with a short written takeaway each.
+- Section 5 & 6 compare all **5 models** (including the 2 `reset-both`-focused ensemble/stacking models), display **confusion matrices**, highlight **Recall** (primary focus, especially `reset-both`) and **Weighted-F1** (overall traffic-weighted stability), and state **what to emphasize** (why accuracy/weighted-F1 alone hide rare-class misses, and how ensemble/stacking improves `reset-both` recall).
 
 **Done when:** a teammate who has never opened the repo runs it cold and gets the same numbers as `results/comparison.csv`.
 
@@ -94,7 +94,7 @@ You own the skeleton everything plugs into: the repo, the runner that trains any
 
 **Inputs:** `docs/readme/01..07-*.md`.
 **Outputs:** `README.md` via `python tools/merge_readme.py`.
-**Also you write:** `01-overview.md`, `06-how-to-run.md`, `07-team-and-credits.md` (team table from the ownership table, dataset credit to UCI with the DOI and licence, references).
+**Also you write:** `01-overview.md`, `06-how-to-run.md`, `07-team-and-credits.md` (team table from the ownership table including the 2 new ensemble/stacking model assignments, dataset credit to UCI with the DOI and licence, references, and the core emphasis on Recall, Weighted-F1, Confusion Matrix, and `reset-both` detection).
 **Done when:** a stranger can go from clone to `results/comparison.csv` using only `06-how-to-run.md`.
 
 ---
@@ -103,6 +103,7 @@ You own the skeleton everything plugs into: the repo, the runner that trains any
 
 **Inputs:** all cards under `docs/slides/`.
 **Outputs:** `docs/slides/proposal/01-title.md` (title, members, dataset), `docs/slides/demo/05-task-split-lessons.md` (task split from the ownership table plus one lesson per person from `docs/lessons/*.md`), and the two assembled decks.
+**Emphasis check ("Apa yang mau ditekankan"):** ensure the assembled demo deck clearly emphasizes three points across slides: (1) **Recall** (especially `reset-both`) is the most critical evaluation metric in firewall security, (2) **Weighted-F1** measures overall performance across real traffic proportions while **Confusion Matrix** pinpoints `reset-both` → `deny` errors, and (3) the **2 ensemble/stacking models** exist specifically to boost `reset-both` recall without breaking overall Weighted-F1.
 **Guarantees:** the decks contain only what is on the cards; the proposal deck covers every item the brief lists (title, members, dataset, dataset description with samples/features/classes/imbalance, at least 3 models, flowchart, test scenario, metrics); the demo deck covers comparison, best model and why, interesting findings (influential features, where models fail), task split and lessons.
 
 ---
@@ -149,6 +150,8 @@ Guarantee can't be met, stop and tell me with the numbers.
 - **Why macro-F1:** accuracy hides a rare class. Macro-F1 averages per-class F1 so every class counts equally.
 - **Why choose the best model by CV, not test:** if you pick by test score, the test score is no longer an honest estimate.
 
+- **What should be emphasized (Apa yang mau ditekankan):** Accuracy (~99.8%) and Weighted-F1 (~0.998) look high because `allow`/`drop`/`deny` dominate, hiding poor `reset-both` detection. Emphasize **Recall** (especially `recall_reset-both`) to avoid missing critical firewall resets, pair it with **Weighted-F1** and **Confusion Matrix** diagnostics, and justify the **2 ensemble/stacking models** as targeted upgrades for `reset-both`.
+
 ### Likely questions
 - **Q: How did you split the work?** A: Five vertical slices: data, random forest, boosting plus the evaluation protocol, baseline plus error analysis, and integration. Everyone owns one model or analysis, one docs section and one slide, so the load is balanced and everyone can defend their own part.
 - **Q: How do you know the results are not leaked or cherry-picked?** A: Duplicates are removed before the split, tuning uses CV on train only, the test set is scored once per model, and the best model is picked by CV score. A leakage audit in `reports/leakage_audit.md` checks each of these.
@@ -159,3 +162,11 @@ Guarantee can't be met, stop and tell me with the numbers.
 1. Walk through the pipeline from raw CSV to the comparison table.
 2. Why is the test set scored only once, and who enforces that?
 3. What does the runner guarantee, and why doesn't any model owner touch splitting or metrics?
+
+---
+
+## PRD Changelog (Dokumentasi Perubahan)
+
+| Tanggal | Bagian yang Berubah | Detail Perubahan | Alasan |
+|---|---|---|---|
+| 2026-12-05 | `N3`, `N4`, `N5`, `N6`, `Know this first` | 1. Menambahkan cakupan **5 model** (termasuk 2 model baru ensemble/stacking fokus `reset-both`) di `N3` (`comparison.csv`) & `N4` (notebook).<br>2. Menekankan **Recall** (fokus utama evaluasi, khususnya `reset-both`), **Weighted-F1**, dan **Confusion Matrix** di `N3`, `N4`, `N5`, dan `N6`.<br>3. Menambahkan panduan **"Apa yang mau ditekankan"** pada `N6` dan `Know this first` agar narasi presentasi & README seragam.<br>4. Mengarahkan pencatatan perubahan kontrak di `docs/CONTRACT_CHANGES.md` saat implementasi `N3`. | Menindaklanjuti 5 keputusan baru ML (2 model ensemble/stacking `reset-both`, confusion matrix, recall sebagai evaluasi terpenting, weighted-F1, dan poin penekanan proyek). |

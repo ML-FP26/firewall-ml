@@ -1,18 +1,19 @@
 # PRD — B (Random Forest)
 
 ## Your slice in one paragraph
-You own the Random Forest model, the "which features matter" analysis, and the method slide with the pipeline flowchart. You plug into the shared runner, so you never write splitting, CV or metric code. You supply the model definition and its search space, then you analyse what the trained forest relies on.
+You own the Random Forest model, **Model Tambahan 1 (Stacking Ensemble focused on `reset-both`)**, the "which features matter" analysis, and the method slide with the pipeline flowchart. You plug into the shared runner, so you never write splitting, CV or metric code. You supply the model definitions and their search spaces, then you analyse what the trained forest and stacking ensemble rely on.
 
 ## Tasks
 
 | ID | Task | Needs | Produces | Used by |
 |---|---|---|---|---|
-| B1 | Method slide card + flowchart | decisions D1–D9 in `00` | `docs/slides/proposal/03-method.md`, `figures/flowchart.png` | N6 |
+| B1 | Method slide card + flowchart (5 models) | decisions D1–D9 in `00` | `docs/slides/proposal/03-method.md`, `figures/flowchart.png` | N6 |
 | B2 | Random Forest model | A2, C1, D1, N2 | `src/models/rf.py`, `results/rf/*`, `docs/model-cards/rf.md` | N3, D3, B3 |
 | B3 | Top features | B2 | `results/feature_importance.csv`, `figures/feature_importance.png` | B5, N4 |
-| B4 | README section | B2, B3 | `docs/readme/03-method.md` | N5 |
+| B4 | README section | B2, B3, B7 | `docs/readme/03-method.md` | N5 |
 | B5 | Influential-features demo card | B3 | `docs/slides/demo/03-influential-features.md` | N6 |
 | B6 | Lesson line | your experience | `docs/lessons/b.md` | N6 |
+| B7 | Stacking ensemble model (fokus `reset-both`) | A2, C1, D1, N2 | `src/models/stacking.py`, `results/stacking/*`, `docs/model-cards/stacking.md` | N3, D3, A3, C4 |
 
 ---
 
@@ -21,8 +22,8 @@ You own the Random Forest model, the "which features matter" analysis, and the m
 **Inputs:** the locked decisions D1–D9 in `00-shared-contracts.md`. No model results needed.
 
 **Outputs**
-- `docs/slides/proposal/03-method.md`: the three models (Random Forest, Gradient Boosting, Logistic Regression) with one line on why each, and the flowchart.
-- `figures/flowchart.png`: raw table → remove duplicates → stratified 80/20 split → train: 5-fold CV tuning of each model → refit → test scored once → metrics → comparison → analysis (features, imbalance, errors). Draw it in any tool (draw.io, Mermaid exported to png).
+- `docs/slides/proposal/03-method.md`: the **five models** (3 core: Random Forest, Gradient Boosting, Logistic Regression + **2 ensemble/stacking models focused on `reset-both`**: Stacking Classifier and Balanced Ensemble) with one line on why each, and the updated flowchart.
+- `figures/flowchart.png`: raw table → remove duplicates → stratified 80/20 split → train: 5-fold CV tuning of each of the 5 models → refit → test scored once → metrics (Recall primary, Weighted-F1, Macro-F1, Confusion Matrix) → comparison → analysis (features, imbalance, errors). Draw it in any tool (draw.io, Mermaid exported to png).
 
 **Guarantees:** the flowchart matches D4, D5 and D8 exactly (dedupe before split, CV on train only, test scored once, best model chosen by CV). The card names at least 3 models and says none are deep learning.
 
@@ -75,15 +76,36 @@ You own the Random Forest model, the "which features matter" analysis, and the m
 ---
 
 ## B4 — README section
-`docs/readme/03-method.md`: pipeline overview (reuse the flowchart), the shared protocol in two sentences (D4, D5), the RF card, and the feature-importance result. Numbers copied from `results/`.
+`docs/readme/03-method.md`: pipeline overview (reuse the updated 5-model flowchart), the shared protocol in two sentences (D4, D5), the RF card, the **Stacking model card summary (`B7`)**, the feature-importance result, and why **Recall** & **Weighted-F1** matter for tree/ensemble models. Numbers copied from `results/`.
 
 ## B5 — Influential-features demo card
 **Inputs:** `results/feature_importance.csv`. Also read `reports/error_analysis.md` (D3 output) so your story and D's story agree; you consume it, you do not edit it.
-**Output:** `docs/slides/demo/03-influential-features.md` in slide-card format: the top few features, one sentence on *why* they plausibly matter for a firewall decision, one caveat.
+**Output:** `docs/slides/demo/03-influential-features.md` in slide-card format: the top few features, one sentence on *why* they plausibly matter for a firewall decision (specifically highlighting which features separate or confuse `reset-both` vs `deny`), one caveat.
 **Done when:** every number on the card is in `feature_importance.csv`.
 
 ## B6 — Lesson line
 `docs/lessons/b.md`: one honest lesson, 2–3 sentences.
+
+---
+
+## B7 — Stacking ensemble model (Model Tambahan 1 — fokus `reset-both`)
+
+**Inputs (rely on these only):** `load_split()` (A2), `get_cv()` and `SCORING` (C1), `evaluate()` (D1), `python -m src.runner stacking` (N2).
+
+**Outputs**
+- `src/models/stacking.py` per `00` §5.1: `NAME = "stacking"`, `PARAM_GRID`, `SEARCH`, `N_ITER`, `build_model(**overrides)`.
+- `results/stacking/` produced by `python -m src.runner stacking`.
+- `docs/model-cards/stacking.md` per `00` §6.5, explicitly reporting **Recall** per class (especially `recall_reset-both`), **Weighted-F1**, and the **Confusion Matrix** (especially `reset-both` vs `deny` cells).
+
+**Guarantees**
+- `build_model(**overrides)` returns an unfitted `Pipeline([("clf", StackingClassifier(estimators=[...], final_estimator=LogisticRegression(class_weight="balanced", max_iter=2000, random_state=42), cv=5, stack_method="predict_proba", n_jobs=-1))])`. Base estimators should combine diverse learners (e.g. class-weighted `RandomForestClassifier`, `HistGradientBoostingClassifier`, and scaled `LogisticRegression` pipeline) so out-of-fold probabilities help surface `reset-both`.
+- Internal `cv=5` inside `StackingClassifier` fits out-of-fold predictions strictly on each training fold (zero test leakage).
+- Tuning targets `reset-both` sensitivity without collapsing majority precision; compare `recall_reset-both`, `weighted_f1`, and `confusion_matrix` against single models in the model card.
+- Note what to emphasize: why combining tree boundaries + linear probability calibration in stacking helps capture rare `reset-both` patterns.
+
+**Done when:** `python -m src.runner stacking` finishes; `pytest tests -k results` passes for `stacking`; `docs/model-cards/stacking.md` matches `results/stacking/metrics.json` including Confusion Matrix, Recall, and Weighted-F1.
+
+**Not your problem:** splitting, metrics code, the second ensemble model (`C7`).
 
 ---
 
@@ -109,3 +131,12 @@ You own the Random Forest model, the "which features matter" analysis, and the m
 1. How does a random forest make a prediction, and why is it better than one tree?
 2. Which hyperparameters did you search and what does each do?
 3. What is the difference between impurity importance and permutation importance, and which do you trust more?
+4. Why does `StackingClassifier` use internal `cv=5` out-of-fold predictions, and how does it help `reset-both` recall?
+
+---
+
+## PRD Changelog (Dokumentasi Perubahan)
+
+| Tanggal | Bagian yang Berubah | Detail Perubahan | Alasan |
+|---|---|---|---|
+| 2026-12-05 | `Summary`, `Tasks`, `B1`, `B4`, `B5`, `B7`, `Explain it without notes` | 1. Menambahkan task baru **B7 (`src/models/stacking.py`)** sebagai **Model Tambahan 1 (Stacking Ensemble fokus `reset-both`)** beserta `docs/model-cards/stacking.md` yang wajib mencantumkan **Recall**, **Weighted-F1**, dan **Confusion Matrix**.<br>2. Memperbarui **B1** (`03-method.md` & `flowchart.png`) agar mencakup 5 model dan fokus metrik Recall/Weighted-F1/Confusion Matrix.<br>3. Memperbarui **B4** & **B5** agar menyoroti fitur yang memengaruhi pemisahan `reset-both` vs `deny` serta ringkasan stacking. | Pembagian adil 5 keputusan baru ML (1 model tambahan untuk B, pelaporan confusion matrix/recall/weighted-F1, dan narasi fitur untuk `reset-both`). |
