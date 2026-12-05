@@ -39,6 +39,7 @@ firewall-ml/
 │  ├─ data_fetch.py               N1   downloads raw csv
 │  ├─ data.py                     A2   cleaning + load_split()
 │  ├─ protocol.py                 C1   CV object + scoring
+│  ├─ imbalance_ablation.py       C3   reproduces results/imbalance_ablation.csv
 │  ├─ metrics.py                  D1   evaluate()
 │  ├─ runner.py                   N2   trains/tunes/evaluates any model
 │  ├─ compare.py                  N2   builds results/comparison.csv
@@ -69,7 +70,7 @@ firewall-ml/
 | Nafi | `CLAUDE.md`, `requirements.txt`, `data/raw/`, `docs/00-shared-contracts.md`, `docs/prd/`, `src/data_fetch.py`, `src/runner.py`, `src/compare.py`, `tests/`, `notebooks/`, `tools/`, `results/comparison.csv`, `docs/readme/01-*`, `06-*`, `07-*`, `docs/slides/proposal/01-*`, `docs/slides/demo/05-*`, `docs/lessons/nafi.md`, `docs/CONTRACT_CHANGES.md` |
 | A | `src/data.py`, `data/processed/`, `results/counts.json`, `reports/leakage_audit.md`, `reports/data_findings.md`, `docs/decisions/`, `docs/readme/02-*`, `docs/slides/proposal/02-*`, `docs/slides/demo/01-*`, `figures/comparison.png`, `docs/lessons/a.md` |
 | B | `src/models/rf.py`, `src/models/stacking.py`, `results/rf/`, `results/stacking/`, `results/feature_importance.csv`, `figures/feature_importance.png`, `docs/model-cards/rf.md`, `docs/model-cards/stacking.md`, `docs/readme/03-*`, `docs/slides/proposal/03-*`, `figures/flowchart.png`, `docs/slides/demo/03-*`, `docs/lessons/b.md` |
-| C | `src/protocol.py`, `src/models/gb.py`, `src/models/balanced_ensemble.py`, `results/gb/`, `results/balanced_ensemble/`, `results/imbalance_ablation.csv`, `figures/imbalance_ablation.png`, `docs/model-cards/gb.md`, `docs/model-cards/balanced_ensemble.md`, `docs/readme/04-*`, `docs/slides/proposal/04-*`, `docs/slides/demo/02-*`, `docs/lessons/c.md` |
+| C | `src/protocol.py`, `src/models/gb.py`, `src/models/balanced_ensemble.py`, `src/imbalance_ablation.py`, `results/gb/`, `results/balanced_ensemble/`, `results/imbalance_ablation.csv`, `figures/imbalance_ablation.png`, `docs/model-cards/gb.md`, `docs/model-cards/balanced_ensemble.md`, `docs/readme/04-*`, `docs/slides/proposal/04-*`, `docs/slides/demo/02-*`, `docs/lessons/c.md` |
 | D | `src/metrics.py`, `src/models/logreg.py`, `results/logreg/`, `results/per_class_recall.csv`, `results/misclassified_best.csv`, `reports/error_analysis.md`, `figures/confusion_*.png`, `docs/model-cards/logreg.md`, `docs/readme/05-*`, `docs/slides/proposal/05-*`, `docs/slides/demo/04-*`, `docs/lessons/d.md` |
 
 Need a change in a path you don't own? Ask the owner. Do not edit it yourself.
@@ -265,6 +266,8 @@ Permutation importance: on the **test** set, `scoring="f1_macro"`, `n_repeats=10
 ### 6.3 Imbalance test — `results/imbalance_ablation.csv` (producer C3)
 Model = `gb` only. Columns: `variant, cv_macro_f1_mean, cv_macro_f1_std, test_accuracy, test_macro_f1, recall_<label>...`.
 Variants: `none`, `class_weight_balanced` (required); `smote_in_cv` (optional, must live inside the CV pipeline). Same `get_cv()`, same `evaluate()`. Plus `figures/imbalance_ablation.png`.
+
+Reproduce with `python -m src.imbalance_ablation` (producer C3, owner C). The tracked script must evaluate every variant with `get_cv()` and `SCORING` on the **train** file only, then refit and score test once per variant with `evaluate()`. Variant choice is never made from test scores; the CSV's test columns are report-only. This script is the evidence for leakage-audit check 6.
 
 ### 6.4 Error analysis (producer D3)
 - `results/per_class_recall.csv` — long format: `model, label, precision, recall, f1, support`, built from every `metrics.json`.
