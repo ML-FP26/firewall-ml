@@ -1,8 +1,13 @@
-"""Run the Gradient Boosting imbalance ablation experiment (PRD C3)."""
+"""Run the Gradient Boosting imbalance ablation and write its table and figure."""
 
 import json
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
@@ -15,18 +20,17 @@ from src.protocol import SCORING, check_cv_feasible, get_cv
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "results"
+FIGURES_DIR = ROOT / "figures"
 BEST_PARAMS_PATH = RESULTS_DIR / "gb" / "best_params.json"
 OUTPUT_CSV = RESULTS_DIR / "imbalance_ablation.csv"
+OUTPUT_FIGURE = FIGURES_DIR / "imbalance_ablation.png"
 
-VARIANTS: list[tuple[str, str | None]] = [
-    ("none", None),
-    ("class_weight_balanced", "balanced"),
-]
+VARIANTS = [("none", None), ("class_weight_balanced", "balanced")]
 
 
 def load_best_params(path: Path = BEST_PARAMS_PATH) -> dict:
-    """Return saved Gradient Boosting hyperparameters from JSON."""
-    return json.loads(path.read_text())
+    """Return the saved Gradient Boosting hyperparameters."""
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def evaluate_variant(
@@ -39,7 +43,7 @@ def evaluate_variant(
     y_test,
     labels: list[str],
 ) -> dict:
-    """Evaluate one imbalance variant via CV on train and single test refit."""
+    """Return CV and test metrics for one imbalance variant."""
     estimator = build_model(class_weight=class_weight).set_params(**best_params)
     cv_scores = cross_val_score(
         clone(estimator),
@@ -52,23 +56,22 @@ def evaluate_variant(
 
     fitted = clone(estimator)
     fitted.fit(X_train, y_train)
-    y_pred = fitted.predict(X_test)  # score test set once
-    test_metrics = evaluate(y_test, y_pred, labels)
+    test_metrics = evaluate(y_test, fitted.predict(X_test), labels)
 
     row = {
         "variant": variant_name,
         "cv_macro_f1_mean": float(np.mean(cv_scores)),
         "cv_macro_f1_std": float(np.std(cv_scores)),
-        "test_accuracy": float(test_metrics["accuracy"]),
-        "test_macro_f1": float(test_metrics["macro_f1"]),
+        "test_accuracy": test_metrics["accuracy"],
+        "test_macro_f1": test_metrics["macro_f1"],
     }
     for label in labels:
-        row[f"recall_{label}"] = float(test_metrics["per_class"][label]["recall"])
+        row[f"recall_{label}"] = test_metrics["per_class"][label]["recall"]
     return row
 
 
 def run_ablation(output_path: Path = OUTPUT_CSV) -> pd.DataFrame:
-    """Execute all imbalance variants and write results/imbalance_ablation.csv."""
+    """Evaluate every variant and write results/imbalance_ablation.csv."""
     X_train, X_test, y_train, y_test = load_split()
     check_cv_feasible(y_train)
     best_params = load_best_params()
@@ -76,14 +79,14 @@ def run_ablation(output_path: Path = OUTPUT_CSV) -> pd.DataFrame:
 
     rows = [
         evaluate_variant(
-            variant_name=variant_name,
-            class_weight=class_weight,
-            best_params=best_params,
-            X_train=X_train,
-            X_test=X_test,
-            y_train=y_train,
-            y_test=y_test,
-            labels=labels,
+            variant_name,
+            class_weight,
+            best_params,
+            X_train,
+            X_test,
+            y_train,
+            y_test,
+            labels,
         )
         for variant_name, class_weight in VARIANTS
     ]
@@ -95,22 +98,43 @@ def run_ablation(output_path: Path = OUTPUT_CSV) -> pd.DataFrame:
         "test_macro_f1",
         *[f"recall_{label}" for label in labels],
     ]
-    df = pd.DataFrame(rows, columns=columns)
+    table = pd.DataFrame(rows, columns=columns)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_path, index=False)
-    return df
+    table.to_csv(output_path, index=False)
+    return table
+
+
+def plot_ablation(table: pd.DataFrame, path: Path) -> None:
+    """Write per-class recall by variant."""
+    recall_columns = [column for column in table.columns if column.startswith("recall_")]
+    labels = [column.removeprefix("recall_") for column in recall_columns]
+    positions = np.arange(len(labels))
+    width = 0.8 / len(table)
+
+    figure, axis = plt.subplots(figsize=(10, 5.5))
+    for index, (_, row) in enumerate(table.iterrows()):
+        axis.bar(
+            positions + (index - (len(table) - 1) / 2) * width,
+            row[recall_columns].to_numpy(dtype=float),
+            width=width,
+            label=row["variant"],
+        )
+    axis.set_xticks(positions, labels)
+    axis.set_ylabel("Recall")
+    axis.set_title("Gradient Boosting imbalance ablation")
+    axis.set_ylim(0, 1.05)
+    axis.legend()
+    figure.tight_layout()
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    figure.savefig(path, dpi=300, bbox_inches="tight")
+    plt.close(figure)
 
 
 def main() -> None:
-    """CLI entry: python -m src.imbalance_ablation."""
-    df = run_ablation()
-    for _, row in df.iterrows():
-        print(
-            f"{row['variant']}: "
-            f"cv_macro_f1={row['cv_macro_f1_mean']:.4f} +/- {row['cv_macro_f1_std']:.4f}, "
-            f"test_macro_f1={row['test_macro_f1']:.4f}, "
-            f"recall_reset-both={row['recall_reset-both']:.4f}"
-        )
+    """Write the ablation table and figure."""
+    table = run_ablation()
+    plot_ablation(table, OUTPUT_FIGURE)
+    print(table.round(4).to_string(index=False))
 
 
 if __name__ == "__main__":
