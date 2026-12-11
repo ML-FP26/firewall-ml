@@ -1,5 +1,0 @@
-{
-  "clf__rf__n_estimators": 100,
-  "clf__gb__learning_rate": 0.05,
-  "clf__final_estimator__C": 0.1
-}

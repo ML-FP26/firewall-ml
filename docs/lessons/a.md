@@ -1,1 +1,0 @@
-Dalam pekerjaan data, urutan langkah ternyata penting: duplikat harus dihapus sebelum train dan test dipisahkan agar salinan baris tidak bocor ke kedua bagian. Saya juga belajar bahwa menyimpan hash split membuat perubahan data mudah terdeteksi dan hasil eksperimen lebih dapat direproduksi.
