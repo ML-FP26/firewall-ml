@@ -7,7 +7,7 @@ Model ini memakai soft `VotingClassifier` yang menggabungkan tiga model berbasis
 2. `BalancedRandomForestClassifier(random_state=42, n_jobs=-1)` (dari `imblearn.ensemble`, melakukan undersampling seimbang di setiap bootstrap pohon saat `fit`)
 3. `ExtraTreesClassifier(class_weight="balanced_subsample", random_state=42, n_jobs=-1)`
 
-Model ini dirancang khusus untuk meningkatkan **Recall kelas langka `reset-both`** tanpa mengorbankan performa traffic utama (**Weighted-F1**). Seluruh resampling/pembobotan terjadi strictly di dalam training folds CV (nol kebocoran data test).
+Model ini dirancang khusus untuk meningkatkan **Recall kelas langka `reset-both`** tanpa mengorbankan kelas mayoritas; biayanya dibaca dari **confusion matrix**. Seluruh resampling/pembobotan terjadi strictly di dalam training folds CV (nol kebocoran data test).
 
 ## Ruang pencarian
 
@@ -45,7 +45,6 @@ Angka berikut disalin langsung dari `results/balanced_ensemble/metrics.json`.
 | CV macro-F1 (mean ± std) | 0.8583251741806197 ± 0.03021909668947114 |
 | Test accuracy | 0.9983382893125765 |
 | Test macro-F1 | 0.8785983768854972 |
-| **Test weighted-F1** | **0.9983572211119988** |
 | Balanced accuracy | 0.8841870194482134 |
 | MCC | 0.9967414809982922 |
 | Fit time (seconds) | 4.8759520053863525 |
@@ -70,8 +69,8 @@ Baris = kelas sebenarnya (*true*), Kolom = kelas prediksi (*predicted*):
 | **drop** | 0 | 0 | 2,327 | 0 |
 | **reset-both** | 0 | 5 | 0 | **6** |
 
-## Trade-off Recall vs Weighted-F1 & Keterbatasan
+## Trade-off Recall vs Kelas Mayoritas (dibaca dari Confusion Matrix) & Keterbatasan
 
 - **Peningkatan `recall_reset-both`:** dibanding Gradient Boosting standar (`recall_reset-both = 0.1818`, 2/11 benar), `balanced_ensemble` menggandakan tangkapan menjadi **0.5455 (6/11 benar)** dan menaikkan `balanced_accuracy` dari `0.7942` ke `0.8842`.
-- **Stabilitas `Weighted-F1`:** `test_weighted_f1` tetap **0.9984** (hampir identik dengan `gb` = `0.9982` dan `rf` = `0.9985`), dengan biaya sangat kecil pada `recall_deny` (`0.9950` → `0.9913`, hanya 6 baris `deny` yang salah diprediksi sebagai `reset-both`).
+- **Stabilitas kelas mayoritas:** `recall_deny` hanya turun sedikit (`0.9950` → `0.9913`), dan confusion matrix menunjukkan hanya **6 baris `deny`** yang salah diprediksi sebagai `reset-both`; `allow` dan `drop` tetap sempurna (recall 1.0000).
 - **Keterbatasan:** dari Confusion Matrix terlihat 5 dari 11 baris `reset-both` masih tertukar ke `deny` akibat overlap fitur jaringan di kedua kelas tersebut serta jumlah support test yang sangat kecil (11 baris).

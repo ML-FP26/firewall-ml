@@ -20,7 +20,7 @@ Q: How did you split the work?
 A: Five vertical slices, each with one model or analysis, one README section and one slide card. The load is balanced and every person can defend their own part, because nobody had to read another person's code — they use the documented file or function.
 
 Q: Did the extra ensemble models help?
-A: Yes, on the metric we care about. `balanced_ensemble` raised `reset-both` recall from 0.36 (RF) to 0.55 while weighted-F1 stayed at 0.998, and the confusion matrix shows the remaining errors are `reset-both` predicted as `deny`. The trade-off is real but small, and it is visible per class rather than hidden inside one aggregate score.
+A: Yes, on the metric we care about. `balanced_ensemble` raised `reset-both` recall from 0.36 (RF) to 0.55 with only 6 `deny` false positives, and the confusion matrix shows the remaining errors are `reset-both` predicted as `deny`. The trade-off is real but small, and it is visible per class rather than hidden inside one aggregate score.
 
 Q: What would you do differently?
 A: Change the contract and the tests in the same commit as a scope change. We updated the PRDs first, the schema lagged behind, and that lag is exactly what produced our only merge conflict.

@@ -41,7 +41,6 @@ Copied directly from `results/rf/metrics.json`:
 ### Test Set Performance (Evaluated Once on 11,434 Unseen Rows)
 - **Accuracy:** `0.998688` (99.87%)
 - **Macro-F1:** `0.881812`
-- **Weighted-F1:** `0.998546`
 - **Balanced Accuracy:** `0.839787`
 - **Matthews Correlation Coefficient (MCC):** `0.997427`
 - **Fit Time:** `1.35` seconds

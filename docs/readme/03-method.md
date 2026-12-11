@@ -10,9 +10,9 @@ All five models (`rf`, `gb`, `logreg`, `stacking`, `balanced_ensemble`) follow t
 1. **Deduplication and split:** Exact duplicates are removed before splitting (`65,532` → `57,170` rows), followed by a stratified 80/20 split (`45,736` train / `11,434` test, `random_state=42`).
 2. **CV tuning and single test evaluation:** Hyperparameters are tuned strictly on the training split via 5-fold `StratifiedKFold(shuffle=True, random_state=42)` optimizing `f1_macro`. After selecting the best parameters by CV mean, each model is refit on all training rows and scored **once** on the frozen test set.
 
-### Why Recall and Weighted-F1 Matter for Firewall Models
+### Why Recall and Confusion Matrix Matter for Firewall Models
 
-Accuracy alone is misleading on this dataset because `allow` accounts for 57.44 % of raw traffic while `reset-both` is 0.08 % (11 test rows). Reporting **Macro Recall** and per-class **Recall** (especially `recall_reset-both`) exposes whether rare security actions are actually detected, while **Weighted-F1** ensures that boosting rare-class sensitivity does not collapse precision or recall on dominant `allow`, `deny`, and `drop` traffic.
+Accuracy alone is misleading on this dataset because `allow` accounts for 57.44 % of raw traffic while `reset-both` is 0.08 % (11 test rows). Reporting **Macro Recall** and per-class **Recall** (especially `recall_reset-both`) exposes whether rare security actions are actually detected, while the **confusion matrix** shows whether boosting rare-class sensitivity harms dominant `allow`, `deny`, and `drop` traffic through false positives.
 
 ### Random Forest Model (`rf`)
 
@@ -23,7 +23,7 @@ Best parameters (`results/rf/best_params.json`, `RandomizedSearchCV`, `N_ITER = 
 
 Test performance (`results/rf/metrics.json`):
 - **CV Macro-F1 (mean ± std):** `0.8655 ± 0.0425`
-- **Test Accuracy:** `0.9987` · **Weighted-F1:** `0.9985` · **Macro-F1:** `0.8818` · **Balanced Accuracy (Macro Recall):** `0.8398` · **MCC:** `0.9974`
+- **Test Accuracy:** `0.9987` · **Macro-F1:** `0.8818` · **Balanced Accuracy (Macro Recall):** `0.8398` · **MCC:** `0.9974`
 - **Per-class recall:** `allow` `0.9999`, `deny` `0.9956`, `drop` `1.0000`, `reset-both` `0.3636` (4/11 caught; 7/11 misclassified as `deny`).
 
 ### Stacking Ensemble Model (`stacking`)
@@ -35,9 +35,9 @@ Best parameters (`results/stacking/best_params.json`, `RandomizedSearchCV`, `N_I
 
 Test performance (`results/stacking/metrics.json`):
 - **CV Macro-F1 (mean ± std):** `0.7887 ± 0.0064`
-- **Test Accuracy:** `0.9945` · **Weighted-F1:** `0.9961` · **Macro-F1:** `0.8011` · **Balanced Accuracy (Macro Recall):** `0.9226` · **MCC:** `0.9892`
+- **Test Accuracy:** `0.9945` · **Macro-F1:** `0.8011` · **Balanced Accuracy (Macro Recall):** `0.9226` · **MCC:** `0.9892`
 - **Per-class recall:** `allow` `0.9999`, `deny` `0.9633`, `drop` `1.0000`, **`reset-both` `0.7273`** (8/11 caught; 3/11 misclassified as `deny`).
-- **Trade-off:** Stacking doubles `reset-both` recall relative to standalone `rf` while keeping Weighted-F1 at `0.9961`, at the cost of 51 `deny` rows and 1 `allow` row flagged as `reset-both` (`reset-both` precision `0.1333`).
+- **Trade-off:** Stacking doubles `reset-both` recall relative to standalone `rf`, with the cost visible in the confusion matrix: 51 `deny` rows and 1 `allow` row flagged as `reset-both` (`reset-both` precision `0.1333`).
 
 ### Feature Importance (`rf`)
 

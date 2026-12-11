@@ -13,7 +13,7 @@ Everything in this file is a **contract**. A PRD says *what* you produce and *wh
 | D3 | Models | Five models, same contract: `rf` = RandomForestClassifier (B2), `gb` = HistGradientBoostingClassifier (C2), `logreg` = LogisticRegression baseline (D2), `stacking` = StackingClassifier with out-of-fold meta-features (B7), `balanced_ensemble` = imbalance-focused Voting/Ensemble (C7). The last two exist to raise `reset-both` recall. `knn` remains an optional extra. No deep learning. |
 | D4 | Split | Drop exact duplicates **first**, then stratified 80/20 split, `RANDOM_STATE = 42`. The test set is scored **once per model**. |
 | D5 | Tuning | 5-fold `StratifiedKFold(shuffle=True, random_state=42)` on the **train** file only. Tuning score = `f1_macro`. |
-| D6 | Primary metric | **macro-F1** for tuning and model selection (D5, D8). For reporting, **recall** is the headline: `recall_macro` and `recall_reset-both` come first, with **weighted-F1** (traffic-weighted stability) and the **confusion matrix** (`reset-both`→`deny` cells) next to them. Also reported: accuracy, balanced accuracy, MCC, per-class precision/recall/F1. |
+| D6 | Primary metric | **macro-F1** for tuning and model selection (D5, D8). For reporting, **recall** is the headline: `recall_macro` and `recall_reset-both` come first, with the **confusion matrix** (`reset-both`→`deny` cells) next to them. Also reported: accuracy, balanced accuracy, MCC, per-class precision/recall/F1. Weighted-F1 is not reported (removed in contract v1.5); its information remains derivable from the confusion matrix. |
 | D7 | Scaling | `load_split()` returns **raw, unscaled** features. Any scaling lives *inside* the model's sklearn `Pipeline` (so it is fit on training folds only). |
 | D8 | Best model | Chosen by **CV macro-F1 mean**, never by test score. Test numbers are reported, not used to pick. |
 | D9 | Rare class | Default: **keep all 4 classes**. A may change this only before the data freeze, with Nafi's OK, and must record why in `docs/decisions/rare-class.md`. |
@@ -236,7 +236,7 @@ What `run()` does, in this order and nothing else: `load_split()` → `check_cv_
   "n_train": 0, "n_test": 0,
   "cv": {"scoring": "f1_macro", "n_splits": 5, "mean": 0.0, "std": 0.0},
   "test": {
-    "accuracy": 0.0, "macro_f1": 0.0, "weighted_f1": 0.0,
+    "accuracy": 0.0, "macro_f1": 0.0,
     "balanced_accuracy": 0.0, "mcc": 0.0,
     "per_class": {"label": {"precision": 0.0, "recall": 0.0, "f1": 0.0, "support": 0}},
     "confusion_matrix": [[0]]
@@ -254,7 +254,7 @@ What `run()` does, in this order and nothing else: `load_split()` → `check_cv_
 
 ### 6.1 Comparison — `results/comparison.csv` (producer N3 via `src/compare.py`)
 One row per model found in `results/*/metrics.json`. Columns:
-`rank_by_cv, model, cv_macro_f1_mean, cv_macro_f1_std, test_accuracy, test_macro_f1, test_weighted_f1, test_balanced_accuracy, test_mcc, fit_seconds, recall_macro, recall_<label> (one column per label, `labels` order)`.
+`rank_by_cv, model, cv_macro_f1_mean, cv_macro_f1_std, test_accuracy, test_macro_f1, test_balanced_accuracy, test_mcc, fit_seconds, recall_macro, recall_<label> (one column per label, `labels` order)`.
 
 `recall_macro` is the unweighted mean of the per-class recalls in `metrics.json` `test.per_class`, computed by `src/compare.py` (no change to `evaluate()`). It is a derived column: never typed, always recomputed from the per-class values. All five models (D3) must appear.
 Sorted by `cv_macro_f1_mean` descending; `rank_by_cv` starts at 1. `figures/comparison.png` (A) is a chart of this file.

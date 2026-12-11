@@ -39,7 +39,6 @@ Copied directly from `results/stacking/metrics.json`:
 
 ### Test Set Performance (Evaluated Once on 11,434 Unseen Rows)
 - **Accuracy:** `0.994490` (99.45%)
-- **Weighted-F1:** `0.996102`
 - **Macro-F1:** `0.801061`
 - **Balanced Accuracy (Macro Recall):** `0.922612`
 - **MCC:** `0.989247`
@@ -65,5 +64,5 @@ Rows = true class, columns = predicted class:
 | **reset-both** | 0 | 3 | 0 | **8** |
 
 ## 6. Comparison vs Single Models & Honest Weakness
-- **Rare-class Recall Gain:** `stacking` doubles `recall_reset-both` compared to standalone `rf` (`0.7273` vs `0.3636`, catching 8/11 instead of 4/11) and reaches the highest macro recall (`0.9226`) across all models, while keeping **Weighted-F1** at `0.9961`.
+- **Rare-class Recall Gain:** `stacking` doubles `recall_reset-both` compared to standalone `rf` (`0.7273` vs `0.3636`, catching 8/11 instead of 4/11) and reaches the highest macro recall (`0.9226`) across all models; its cost is visible in the confusion matrix as 51 `deny` and 1 `allow` false positives.
 - **Precision Trade-off (Honest Weakness):** Double class-weighting (across both base models and the logistic `final_estimator`) pushes the decision boundary aggressively toward `reset-both`. As shown in the confusion matrix, 51 `deny` rows and 1 `allow` row are misclassified as `reset-both`, reducing `reset-both` precision to `0.1333` and lowering CV macro-F1 (`0.7887`) relative to `rf` (`0.8655`). In deployment, this model suits high-sensitivity alerting where missing a `reset-both` event is costlier than reviewing ~52 false alarms out of 11,434 connections.

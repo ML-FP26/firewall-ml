@@ -12,7 +12,7 @@ You own everything about the data being trustworthy. Your freeze is the foundati
 | A3 | Leakage audit (5 models) | A2, N2, B2, B7, C2, C7, D2, N3 | `reports/leakage_audit.md` | Nafi, the lecturer Q&A |
 | A4 | Data findings (`reset-both` focus) | A1, A2 | `reports/data_findings.md` | A5, N4 |
 | A5 | README section | A1, A2, A4 | `docs/readme/02-data.md` | N5 |
-| A6 | Comparison chart + demo card (Recall & Weighted-F1) | `results/comparison.csv` (N3) | `figures/comparison.png`, `docs/slides/demo/01-comparison.md` | N6 |
+| A6 | Comparison chart + demo card (Recall & Confusion Matrix) | `results/comparison.csv` (N3) | `figures/comparison.png`, `docs/slides/demo/01-comparison.md` | N6 |
 | A7 | Lesson line | your own experience | `docs/lessons/a.md` | N6 |
 
 ---
@@ -96,7 +96,7 @@ Checks:
 - skew of the numeric columns (min, median, max; do the byte and packet columns span orders of magnitude?),
 - whether `bytes == bytes_sent + bytes_received` and `packets == pkts_sent + pkts_received` hold **exactly** in the data (verify, do not assume),
 - which columns are near-constant or look uninformative,
-- the class imbalance and what it implies for choosing **Recall** (especially `recall_reset-both`), **Weighted-F1**, and **Confusion Matrix** over plain accuracy,
+- the class imbalance and what it implies for choosing **Recall** (especially `recall_reset-both`) and **Confusion Matrix** over plain accuracy,
 - **`reset-both` deep-dive profile:** show how `reset-both` feature ranges/distributions overlap with `deny` (explaining why standard models misclassify `reset-both` as `deny` in the confusion matrix and why 2 dedicated ensemble/stacking models are needed).
 
 **Guarantee:** every claim has a number from `counts.json`, `freeze.json` or a one-line computation shown next to it.
@@ -114,7 +114,7 @@ Checks:
 
 **Inputs:** `results/comparison.csv`. Read nothing else.
 **Outputs:** `figures/comparison.png`, `docs/slides/demo/01-comparison.md`.
-**Guarantees:** the chart covers all **5 models** (`rf`, `gb`, `logreg`, `stacking`, `balanced_ensemble`), displays **Recall** (especially `recall_reset-both` / macro recall) and **Weighted-F1** alongside CV macro-F1 (mean with std error bars), readable at slide size, with labelled axes and models sorted by `rank_by_cv`. The card's table is copied from the CSV and highlights **what to emphasize**: why high Weighted-F1 alone is not enough when `reset-both` recall is low.
+**Guarantees:** the chart covers all **5 models** (`rf`, `gb`, `logreg`, `stacking`, `balanced_ensemble`), displays **Recall** (especially `recall_reset-both` / macro recall) alongside CV macro-F1 (mean with std error bars), readable at slide size, with labelled axes and models sorted by `rank_by_cv`. The card's table is copied from the CSV and highlights **what to emphasize**: why high accuracy alone is not enough when `reset-both` recall is low, and which errors appear in the confusion matrix.
 **Done when:** the card has all 5 headings from `00` §7 and you can say which model ranks first and by how much.
 
 ---

@@ -105,7 +105,7 @@ After removing 8,362 duplicates (from `data/processed/freeze.json`):
 | drop | 11,635 |
 | reset-both | 54 |
 
-**Implication for metric choice:** `reset-both` is extremely rare (54 rows, 0.08 % of the raw data, unchanged after dedupe). Accuracy can hide poor performance on it because the majority classes dominate the total. Per the shared contract, **CV macro-F1 remains the primary tuning and model-selection metric**; **recall for `reset-both`** is the most important class-specific diagnostic, **weighted-F1** shows performance weighted by observed class frequencies, and the **confusion matrix** shows which actions receive missed `reset-both` predictions. These measures complement one another rather than replacing the agreed CV selection rule.
+**Implication for metric choice:** `reset-both` is extremely rare (54 rows, 0.08 % of the raw data, unchanged after dedupe). Accuracy can hide poor performance on it because the majority classes dominate the total. Per the shared contract, **CV macro-F1 remains the primary tuning and model-selection metric**; **recall for `reset-both`** is the most important class-specific diagnostic, and the **confusion matrix** shows which actions receive missed `reset-both` predictions and what the false-positive cost is. These measures complement one another rather than replacing the agreed CV selection rule.
 
 **Implication for the split:** stratified splitting keeps `reset-both` in both train and test at approximately its natural proportion. With 54 rows total and a 80/20 split: ~43 train, ~11 test. This is enough for 5-fold CV (`check_cv_feasible()` passes), but the CV estimate for this class will have high variance given the small support.
 

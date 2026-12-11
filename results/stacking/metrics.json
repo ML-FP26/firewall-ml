@@ -12,12 +12,11 @@
     "scoring": "f1_macro",
     "n_splits": 5,
     "mean": 0.788704451524575,
-    "std": 0.006445826561057193
+    "std": 0.0064458265610571
   },
   "test": {
     "accuracy": 0.9944901171943327,
     "macro_f1": 0.8010609996814549,
-    "weighted_f1": 0.9961022799514905,
     "balanced_accuracy": 0.9226119094939058,
     "mcc": 0.9892474877679305,
     "per_class": {
@@ -73,14 +72,14 @@
       ]
     ]
   },
-  "fit_seconds": 45.916008949279785,
+  "fit_seconds": 42.83527570000001,
   "best_params": {
     "clf__rf__n_estimators": 100,
     "clf__gb__learning_rate": 0.05,
     "clf__final_estimator__C": 0.1
   },
   "versions": {
-    "python": "3.11.9",
+    "python": "3.14.3",
     "sklearn": "1.9.0"
   }
 }

@@ -266,7 +266,7 @@ def metrics_slide(prs):
     cards = [
         ("Recall", "Fokus utama. Berapa banyak reset-both yang berhasil ditangkap; satu kasus lolos adalah risiko nyata.",
          "reset-both hanya 11 baris test"),
-        ("Weighted-F1", "Menjaga gambaran performa pada proporsi trafik sebenarnya; bisa tinggi walau kelas langka terlewat.",
+        ("Recall deny", "Menunjukkan berapa banyak baris deny yang salah menjadi reset-both ketika recall kelas langka dinaikkan; biaya terlihat di confusion matrix.",
          "stabilitas trafik umum"),
         ("Confusion Matrix", "Menunjukkan ke mana kesalahan pergi: reset-both yang diprediksi deny, dan sebaliknya.",
          "bukti error per sel"),
@@ -283,14 +283,14 @@ def metrics_slide(prs):
         top += 1.38
     frame = textbox(slide, 0.75, 5.85, 11.8, 0.9)
     write(frame, [
-        ("macro-F1 tetap dipakai untuk memilih model lewat CV; recall, weighted-F1, dan confusion matrix "
+        ("macro-F1 tetap dipakai untuk memilih model lewat CV; recall dan confusion matrix "
          "dipakai untuk menjelaskan hasil.", {"size": 12, "bold": True}),
         ("Accuracy ~99,8% terlihat bagus karena allow, deny, dan drop mendominasi.", {"size": 11, "color": MUTED}),
     ])
     page_number(slide, 7, TOTAL)
     notes(slide, (
         "Accuracy saja menyesatkan pada data tidak seimbang. Untuk firewall, recall pada reset-both adalah "
-        "metrik terpenting: berapa banyak kasus langka yang tertangkap. Weighted-F1 menunjukkan dampak pada "
+        "metrik terpenting: berapa banyak kasus langka yang tertangkap. Recall deny menunjukkan dampak pada "
         "trafik umum, dan confusion matrix menunjukkan jenis kesalahannya. Pemilihan model tetap memakai "
         "macro-F1 dari CV agar test tidak dipakai memilih."
     ))
@@ -319,11 +319,11 @@ def emphasis_slide(prs, comp, rare):
         ("Recall = metrik evaluasi terpenting",
          f"stacking mencapai {stacked[f'recall_{rare}']:.4f}, RF {forest[f'recall_{rare}']:.4f}.",
          f"{stacked[f'recall_{rare}']:.2f}"),
-        ("Weighted-F1 menjaga trafik umum",
-         f"RF {forest['test_weighted_f1']:.4f}, stacking {stacked['test_weighted_f1']:.4f}: "
+        ("Recall deny menjaga trafik umum",
+         f"RF {forest['recall_deny']:.4f}, stacking {stacked['recall_deny']:.4f}: "
          "recall naik, tetapi ada biaya.", "trade-off"),
         ("Kenapa kami membangun ini",
-         "Akurasi dan weighted-F1 tinggi menyembunyikan miss kelas langka; pemilihan model tetap CV macro-F1.",
+         "Akurasi tinggi menyembunyikan miss kelas langka; pemilihan model tetap CV macro-F1.",
          "CV, bukan test"),
     ]
     top = 1.62
@@ -342,7 +342,7 @@ def emphasis_slide(prs, comp, rare):
     notes(slide, (
         "Lima poin ini adalah benang merah demo. Pertama, kami menambah dua model yang fokus ke reset-both. "
         "Kedua, confusion matrix menunjukkan model standar sering mengirim reset-both ke deny. Ketiga, recall "
-        "adalah metrik terpenting untuk risiko firewall. Keempat, weighted-F1 menunjukkan trade-off pada trafik "
+        "adalah metrik terpenting untuk risiko firewall. Keempat, recall deny menunjukkan trade-off pada trafik "
         "umum. Kelima, pemilihan model tetap memakai CV macro-F1, bukan skor test."
     ))
 
@@ -351,7 +351,7 @@ def comparison_slide(prs, comp, rare):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     bg(slide)
     heading(slide, "Perbandingan 5 Model", "hasil")
-    columns = ["Model", "CV macro-F1", "Recall macro", f"recall {rare}", "Weighted-F1"]
+    columns = ["Model", "CV macro-F1", "Recall macro", f"recall {rare}", "Recall deny"]
     table_shape = slide.shapes.add_table(len(comp) + 1, len(columns), Inches(0.75), Inches(1.75),
                                          Inches(11.8), Inches(4.4))
     table = table_shape.table
@@ -372,7 +372,7 @@ def comparison_slide(prs, comp, rare):
         highlight = row["rank_by_cv"] == 1
         values = [row["model"], f"{row['cv_macro_f1_mean']:.4f} ± {row['cv_macro_f1_std']:.4f}",
                   f"{row['recall_macro']:.4f}", f"{row[f'recall_{rare}']:.4f}",
-                  f"{row['test_weighted_f1']:.4f}"]
+                  f"{row['recall_deny']:.4f}"]
         for c, value in enumerate(values):
             cell = table.cell(r, c)
             cell.fill.solid()
@@ -390,7 +390,7 @@ def comparison_slide(prs, comp, rare):
     notes(slide, (
         "Tabel ini merangkum kelima model. Random Forest memimpin CV macro-F1, diikuti balanced ensemble. "
         "Stacking punya recall reset-both tertinggi tetapi CV macro-F1 lebih rendah. Perhatikan bahwa accuracy "
-        "dan weighted-F1 tinggi untuk semua model, sehingga perbedaan sebenarnya terlihat di recall kelas langka."
+        "dan accuracy tinggi untuk semua model, sehingga perbedaan sebenarnya terlihat di recall kelas langka."
     ))
 
 
@@ -412,12 +412,12 @@ def best_model_slide(prs, comp, rare):
         lines.append(("Tie-break memakai kesederhanaan, kecepatan, dan recall pada kelas langka.",
                       {"size": 13, "color": MUTED}))
     lines += [
-        (f"{best['model']}: recall {rare} {best[f'recall_{rare}']:.4f}, weighted-F1 {best['test_weighted_f1']:.4f}",
+        (f"{best['model']}: recall {rare} {best[f'recall_{rare}']:.4f}, recall deny {best['recall_deny']:.4f}",
          {"size": 13}),
-        (f"{second['model']}: recall {rare} {second[f'recall_{rare}']:.4f}, weighted-F1 {second['test_weighted_f1']:.4f}",
+        (f"{second['model']}: recall {rare} {second[f'recall_{rare}']:.4f}, recall deny {second['recall_deny']:.4f}",
          {"size": 13}),
         (f"{recall_best['model']}: recall {rare} {recall_best[f'recall_{rare}']:.4f} tertinggi, "
-         f"tetapi weighted-F1 {recall_best['test_weighted_f1']:.4f}.", {"size": 13}),
+         f"tetapi recall deny {recall_best['recall_deny']:.4f}.", {"size": 13}),
         ("Pemilihan model tetap CV macro-F1, bukan skor test.", {"size": 13, "bold": True}),
     ]
     write(left, lines)
@@ -430,14 +430,14 @@ def best_model_slide(prs, comp, rare):
     frame = textbox(slide, 8.9, 3.8, 3.3, 1.9)
     write(frame, [
         (f"recall {rare} stacking", {"size": 12, "color": MUTED}),
-        (f"weighted-F1 {recall_best['test_weighted_f1']:.4f}", {"size": 14, "bold": True}),
+        (f"recall deny {recall_best['recall_deny']:.4f}", {"size": 14, "bold": True}),
         ("Recall tertinggi, tetapi bukan model pilihan CV.", {"size": 11, "color": MUTED}),
     ])
     page_number(slide, 10, TOTAL)
     notes(slide, (
         "Random Forest dan balanced ensemble praktis seri: selisih CV lebih kecil dari standar deviasinya. "
         "Tie-break memakai kesederhanaan, kecepatan, dan recall. Stacking memang punya recall reset-both "
-        "tertinggi, tetapi weighted-F1 dan CV macro-F1-nya lebih rendah, jadi itu trade-off yang kami laporkan, "
+        "tertinggi, tetapi recall deny dan CV macro-F1-nya lebih rendah, jadi itu trade-off yang kami laporkan, "
         "bukan alasan memilih model dari skor test."
     ))
 
@@ -469,7 +469,7 @@ def confusion_slide(prs, comp, rare):
     notes(slide, (
         "Confusion matrix stacking menunjukkan error utama: dari 11 reset-both, 3 masuk ke deny. Model standar "
         "melewatkan lebih banyak. Tetapi stacking juga memindahkan 51 baris deny ke reset-both, yang menjelaskan "
-        "kenapa weighted-F1-nya turun. Recall selalu dibaca bersama confusion matrix dan precision."
+        "kenapa recall deny-nya turun. Recall selalu dibaca bersama confusion matrix dan precision."
     ))
 
 

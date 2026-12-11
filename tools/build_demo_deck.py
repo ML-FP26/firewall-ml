@@ -198,12 +198,12 @@ def emphasis_slide(prs, comp, total, rare):
          f"Recall menjawab berapa kasus langka yang tertangkap; stacking mencapai "
          f"{stacked[f'recall_{rare}']:.4f}, RF {forest[f'recall_{rare}']:.4f}.",
          f"{stacked[f'recall_{rare}']:.2f}"),
-        ("Weighted-F1 menjaga trafik umum",
-         f"RF weighted-F1 {forest['test_weighted_f1']:.4f}, stacking {stacked['test_weighted_f1']:.4f}: "
+        ("Recall deny menjaga trafik umum",
+         f"RF recall deny {forest['recall_deny']:.4f}, stacking {stacked['recall_deny']:.4f}: "
          "recall naik, tetapi ada biaya yang terlihat.",
          "trade-off"),
         ("Kenapa kami membangun ini",
-         "Akurasi dan weighted-F1 tinggi menyembunyikan miss kelas langka; pemilihan model tetap CV macro-F1.",
+         "Akurasi tinggi menyembunyikan miss kelas langka; pemilihan model tetap CV macro-F1.",
          "CV, bukan test"),
     ]
     top = 1.62
@@ -225,7 +225,7 @@ def comparison_slide(prs, comp, total, rare):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     bg(slide)
     heading(slide, "Perbandingan 5 Model", "hasil")
-    columns = ["Model", "CV macro-F1", "Recall macro", f"recall {rare}", "Weighted-F1"]
+    columns = ["Model", "CV macro-F1", "Recall macro", f"recall {rare}", "Recall deny"]
     rows = len(comp) + 1
     table_shape = slide.shapes.add_table(rows, len(columns), Inches(0.75), Inches(1.75),
                                          Inches(11.8), Inches(4.4))
@@ -250,7 +250,7 @@ def comparison_slide(prs, comp, total, rare):
         for c, value in enumerate([
             row["model"], f"{row['cv_macro_f1_mean']:.4f}" + f" ± {row['cv_macro_f1_std']:.4f}",
             f"{row['recall_macro']:.4f}", f"{row[f'recall_{rare}']:.4f}",
-            f"{row['test_weighted_f1']:.4f}",
+            f"{row['recall_deny']:.4f}",
         ]):
             cell = table.cell(r, c)
             cell.fill.solid()
@@ -287,12 +287,12 @@ def best_model_slide(prs, comp, total, rare):
         lines.append(("Keduanya dianggap seri; tie-break memakai kesederhanaan, kecepatan, dan recall.",
                       {"size": 13, "color": MUTED}))
     lines += [
-        (f"{best['model']}: recall {rare} {best[f'recall_{rare}']:.4f}, weighted-F1 "
-         f"{best['test_weighted_f1']:.4f}", {"size": 13}),
-        (f"{second['model']}: recall {rare} {second[f'recall_{rare}']:.4f}, weighted-F1 "
-         f"{second['test_weighted_f1']:.4f}", {"size": 13}),
+        (f"{best['model']}: recall {rare} {best[f'recall_{rare}']:.4f}, recall deny "
+         f"{best['recall_deny']:.4f}", {"size": 13}),
+        (f"{second['model']}: recall {rare} {second[f'recall_{rare}']:.4f}, recall deny "
+         f"{second['recall_deny']:.4f}", {"size": 13}),
         (f"{recall_best['model']}: recall {rare} {recall_best[f'recall_{rare}']:.4f} tertinggi, "
-         f"tetapi weighted-F1 {recall_best['test_weighted_f1']:.4f}.", {"size": 13}),
+         f"tetapi recall deny {recall_best['recall_deny']:.4f}.", {"size": 13}),
         ("Pemilihan model tetap CV macro-F1, bukan skor test.", {"size": 13, "bold": True}),
     ]
     write(left, [(text, over) for text, over in lines])
@@ -305,7 +305,7 @@ def best_model_slide(prs, comp, total, rare):
     frame = textbox(slide, 8.9, 3.85, 3.3, 1.9)
     write(frame, [
         (f"recall {rare} stacking", {"size": 12, "color": MUTED}),
-        (f"weighted-F1 {recall_best['test_weighted_f1']:.4f}", {"size": 14, "bold": True}),
+        (f"recall deny {recall_best['recall_deny']:.4f}", {"size": 14, "bold": True}),
         ("Recall tertinggi, tetapi bukan model pilihan CV.", {"size": 11, "color": MUTED}),
     ])
     page_number(slide, 4, total)

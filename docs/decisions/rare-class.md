@@ -28,4 +28,4 @@ Date: 2026-11-25
 
 ## What we report instead of relying on accuracy
 
-Because one class is rare, **macro-F1** is the primary metric (every class weighted equally). We also report per-class precision, recall and F1, so the rare-class behaviour is always visible. Accuracy and weighted-F1 are reported but are not used to compare or select models.
+Because one class is rare, **macro-F1** is the primary metric (every class weighted equally). We also report per-class precision, recall and F1, so the rare-class behaviour is always visible. Accuracy is reported but is not used to compare or select models; recall per class and the confusion matrix are the headline.

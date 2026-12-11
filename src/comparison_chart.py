@@ -16,12 +16,12 @@ FIGURES_DIR = ROOT / "figures"
 
 
 def plot_comparison(table: pd.DataFrame, path: Path) -> None:
-    """Write CV macro-F1, recall and weighted-F1 panels sorted by CV rank."""
+    """Write CV macro-F1 and recall panels sorted by CV rank."""
     table = table.sort_values("rank_by_cv")
     positions = np.arange(len(table))
     rare_column = [column for column in table.columns if column.startswith("recall_")][-1]
 
-    figure, axes = plt.subplots(1, 3, figsize=(12, 5))
+    figure, axes = plt.subplots(1, 2, figsize=(10, 5))
 
     axes[0].bar(
         positions,
@@ -51,10 +51,6 @@ def plot_comparison(table: pd.DataFrame, path: Path) -> None:
     axes[1].set_title("Recall")
     axes[1].set_ylim(0, 1)
     axes[1].legend(fontsize=8)
-
-    axes[2].bar(positions, table["test_weighted_f1"], color="#8172b2")
-    axes[2].set_title("Test weighted-F1")
-    axes[2].set_ylim(0, 1)
 
     for axis in axes:
         axis.set_xticks(positions, table["model"], rotation=35, ha="right")

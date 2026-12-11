@@ -29,7 +29,7 @@ Class distribution in the raw file (from `results/counts.json`):
 | drop | 12,851 | 19.61 % |
 | reset-both | 54 | 0.08 % |
 
-`reset-both` is extremely rare. Per the shared contract, **CV macro-F1** is the primary tuning and model-selection metric because it weights every class equally. We also emphasize **`reset-both` recall** as the key class-specific diagnostic, **weighted-F1** for performance across the observed traffic proportions, and the **confusion matrix** to show which classes receive missed predictions.
+`reset-both` is extremely rare. Per the shared contract, **CV macro-F1** is the primary tuning and model-selection metric because it weights every class equally. We also emphasize **`reset-both` recall** as the key class-specific diagnostic and the **confusion matrix** to show which classes receive missed predictions and what the false-positive cost is.
 
 ### Cleaning and split
 

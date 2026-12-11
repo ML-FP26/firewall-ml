@@ -51,13 +51,13 @@ METRICS_KEYS = {
     "best_params", "versions",
 }
 TEST_BLOCK_KEYS = {
-    "accuracy", "macro_f1", "weighted_f1", "balanced_accuracy", "mcc",
+    "accuracy", "macro_f1", "balanced_accuracy", "mcc",
     "per_class", "confusion_matrix",
 }
 PER_CLASS_KEYS = {"precision", "recall", "f1", "support"}
 COMPARISON_BASE = [
     "rank_by_cv", "model", "cv_macro_f1_mean", "cv_macro_f1_std", "test_accuracy",
-    "test_macro_f1", "test_weighted_f1", "test_balanced_accuracy", "test_mcc",
+    "test_macro_f1", "test_balanced_accuracy", "test_mcc",
     "fit_seconds", "recall_macro",
 ]
 EXPECTED_CARDS = {

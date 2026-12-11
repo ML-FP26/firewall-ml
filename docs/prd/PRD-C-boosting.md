@@ -1,16 +1,16 @@
 # PRD — C (CV protocol, Gradient Boosting)
 
 ## Your slice in one paragraph
-You own three things: the evaluation protocol everyone shares (the CV object and scoring), the Gradient Boosting model with its imbalance test, and **Model Tambahan 2 (Balanced Ensemble focused on `reset-both`)**. The protocol is a **shared contract**: B, D and the runner all import it, so it has to be finished and exact before models run. After that, you analyse whether handling the imbalance actually helps `reset-both` recall without hurting Weighted-F1, and you write the "best model and why" slide emphasizing Recall, Weighted-F1, and Confusion Matrix findings across all 5 models.
+You own three things: the evaluation protocol everyone shares (the CV object and scoring), the Gradient Boosting model with its imbalance test, and **Model Tambahan 2 (Balanced Ensemble focused on `reset-both`)**. The protocol is a **shared contract**: B, D and the runner all import it, so it has to be finished and exact before models run. After that, you analyse whether handling the imbalance actually helps `reset-both` recall without hurting the majority classes, and you write the "best model and why" slide emphasizing Recall and Confusion Matrix findings across all 5 models.
 
 ## Tasks
 
 | ID | Task | Needs | Produces | Used by |
 |---|---|---|---|---|
-| C1 | Test setup: CV protocol + slide card (Recall & Weighted-F1 focus) | decisions D1–D9 | `src/protocol.py`, `docs/slides/proposal/04-test-scenario.md` | N2, B2, B7, C2, C7, D2 |
+| C1 | Test setup: CV protocol + slide card (Recall & Confusion Matrix focus) | decisions D1–D9 | `src/protocol.py`, `docs/slides/proposal/04-test-scenario.md` | N2, B2, B7, C2, C7, D2 |
 | C2 | Gradient Boosting model | A2, C1, D1, N2 | `src/models/gb.py`, `results/gb/*`, `docs/model-cards/gb.md` | N3, B-/D-analysis, C3 |
 | C3 | Imbalance test | C2 | `results/imbalance_ablation.csv`, `figures/imbalance_ablation.png` | C4, C5 |
-| C4 | README section (5 models, Recall & Weighted-F1) | N3, C2, C3, C7 | `docs/readme/04-results.md` | N5 |
+| C4 | README section (5 models, Recall & Confusion Matrix) | N3, C2, C3, C7 | `docs/readme/04-results.md` | N5 |
 | C5 | Best-model demo card | N3, C3, C7 | `docs/slides/demo/02-best-model.md` | N6 |
 | C6 | Lesson line | your experience | `docs/lessons/c.md` | N6 |
 | C7 | Balanced ensemble model (fokus `reset-both`) | A2, C1, D1, N2 | `src/models/balanced_ensemble.py`, `results/balanced_ensemble/*`, `docs/model-cards/balanced_ensemble.md` | N3, D3, A3, C4, C5 |
@@ -23,7 +23,7 @@ You own three things: the evaluation protocol everyone shares (the CV object and
 
 **Outputs**
 - `src/protocol.py` exactly per `00` §4.1: `N_SPLITS = 5`, `SCORING = "f1_macro"`, `get_cv()`, `check_cv_feasible(y_train)`.
-- `docs/slides/proposal/04-test-scenario.md`: the test scenario in slide-card format: dedupe, then stratified 80/20 split with a fixed seed, 5-fold stratified CV on train for tuning, the test set scored once, and how **Recall** (most important evaluation metric, especially `reset-both`), **Weighted-F1**, and **Macro-F1** are tracked without touching the test set for tuning.
+- `docs/slides/proposal/04-test-scenario.md`: the test scenario in slide-card format: dedupe, then stratified 80/20 split with a fixed seed, 5-fold stratified CV on train for tuning, the test set scored once, and how **Recall** (most important evaluation metric, especially `reset-both`), **Macro-F1**, and the **Confusion Matrix** are tracked without touching the test set for tuning.
 
 **Guarantees**
 - `get_cv()` returns `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`. A new object each call, identical behaviour every call.
@@ -75,7 +75,7 @@ You own three things: the evaluation protocol everyone shares (the CV object and
 ---
 
 ## C4 — README section
-`docs/readme/04-results.md`: the comparison table for all **5 models** (copy from `results/comparison.csv`), the best model and why (highlighting **Recall**, **Weighted-F1**, and **Confusion Matrix** trade-offs), the GB card, the **Balanced Ensemble card (`C7`)** summary, and the imbalance result. Numbers from `results/` only.
+`docs/readme/04-results.md`: the comparison table for all **5 models** (copy from `results/comparison.csv`), the best model and why (highlighting **Recall** and **Confusion Matrix** trade-offs), the GB card, the **Balanced Ensemble card (`C7`)** summary, and the imbalance result. Numbers from `results/` only.
 
 ## C5 — Best-model demo card
 
@@ -84,7 +84,7 @@ You own three things: the evaluation protocol everyone shares (the CV object and
 **Guarantees**
 - Compares all **5 models** (`rf`, `gb`, `logreg`, `stacking`, `balanced_ensemble`), anchored on CV score (never picking by test score).
 - If the top two models differ by less than the CV standard deviation, the card says they are **statistically tied** and states the tie-break reason explicitly (prioritising **Recall on `reset-both`**, training speed, or simplicity). It does not pretend there is a clear winner.
-- Explicitly covers **"Apa yang mau ditekankan?"**: why **Recall** (`recall_reset-both` & macro recall) is the most important metric for firewall security, how **Weighted-F1** reflects majority-class traffic performance, how the **Confusion Matrix** shows `reset-both` → `deny` errors, and whether the 2 new ensemble/stacking models succeeded in lifting `reset-both` recall without collapsing Weighted-F1.
+- Explicitly covers **"Apa yang mau ditekankan?"**: why **Recall** (`recall_reset-both` & macro recall) is the most important metric for firewall security, how the **Confusion Matrix** shows `reset-both` → `deny` errors and the `deny` false-positive cost, and whether the 2 new ensemble/stacking models succeeded in lifting `reset-both` recall without collapsing majority-class performance.
 **Done when:** every number on the card is in a CSV/JSON and the tie rule has been checked explicitly.
 
 ## C6 — Lesson line
@@ -99,14 +99,14 @@ You own three things: the evaluation protocol everyone shares (the CV object and
 **Outputs**
 - `src/models/balanced_ensemble.py` per `00` §5.1: `NAME = "balanced_ensemble"`, `PARAM_GRID`, `SEARCH`, `N_ITER`, `build_model(**overrides)`.
 - `results/balanced_ensemble/` from `python -m src.runner balanced_ensemble`.
-- `docs/model-cards/balanced_ensemble.md` per `00` §6.5, explicitly reporting **Recall** per class (especially `recall_reset-both`), **Weighted-F1**, and the **Confusion Matrix** (especially `reset-both` vs `deny` cells).
+- `docs/model-cards/balanced_ensemble.md` per `00` §6.5, explicitly reporting **Recall** per class (especially `recall_reset-both`) and the **Confusion Matrix** (especially `reset-both` vs `deny` cells).
 
 **Guarantees**
 - `build_model(**overrides)` returns an unfitted `Pipeline` implementing an imbalance-focused ensemble designed to capture `reset-both` — for example a soft `VotingClassifier` combining class-weighted `HistGradientBoostingClassifier(class_weight="balanced")`, `BalancedRandomForestClassifier` / `BalancedBaggingClassifier` (from `imblearn.ensemble`), and/or `EasyEnsembleClassifier` / SMOTE-inside-pipeline base learner (`random_state=42` everywhere).
 - All resampling / class weighting happens **strictly inside the Pipeline** (never before CV), so it passes A3's leakage audit.
-- Evaluates the exact trade-off in the model card: how much `recall_reset-both` improves vs any cost to `deny` recall or `Weighted-F1`.
+- Evaluates the exact trade-off in the model card: how much `recall_reset-both` improves vs any cost to `deny` recall or false positives in the confusion matrix.
 
-**Done when:** `python -m src.runner balanced_ensemble` finishes; `pytest tests -k results` passes for `balanced_ensemble`; model card numbers match `results/balanced_ensemble/metrics.json` including Confusion Matrix, Recall, and Weighted-F1.
+**Done when:** `python -m src.runner balanced_ensemble` finishes; `pytest tests -k results` passes for `balanced_ensemble`; model card numbers match `results/balanced_ensemble/metrics.json` including Confusion Matrix and Recall.
 
 **Not your problem:** splitting, metrics code, the stacking model (`B7`).
 
@@ -136,7 +136,7 @@ You own three things: the evaluation protocol everyone shares (the CV object and
 1. What does `get_cv()` return and why does every model use the same one?
 2. How does gradient boosting differ from a random forest?
 3. What would go wrong if SMOTE were applied before cross-validation?
-4. How does `balanced_ensemble` trade off `recall_reset-both` against `Weighted-F1` and `deny` recall?
+4. How does `balanced_ensemble` trade off `recall_reset-both` against `deny` recall and false positives in the confusion matrix?
 
 ---
 

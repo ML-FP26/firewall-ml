@@ -1,6 +1,6 @@
 # Analisis Fokus Evaluasi: Recall `reset-both` dan Confusion Matrix
 
-Status: **keputusan pelaporan (draft) — schema/kode belum diubah**
+Status: **diterapkan — kontrak v1.5; schema dan pelaporan sudah diubah**
 Tanggal: 2026-12-11
 Konteks: PRD C dan keputusan tim untuk menghapus weighted-F1 dari pelaporan.
 
@@ -15,7 +15,7 @@ Konteks: PRD C dan keputusan tim untuk menghapus weighted-F1 dari pelaporan.
 3. **Macro-F1** — tetap dilaporkan sebagai guardrail keseimbangan antar kelas.
 4. Pemilihan model tetap memakai **CV macro-F1** (D8), bukan test.
 
-Catatan penting: keputusan ini berlaku untuk **cara melaporkan**. `results/*/metrics.json` dan `results/comparison.csv` masih memuat `weighted_f1` sampai kontrak diubah (lihat §9). Angka lama tidak dihapus, hanya tidak lagi dijadikan headline.
+Catatan: kontrak v1.5 sudah diterapkan. `results/*/metrics.json` dan `results/comparison.csv` tidak lagi memuat `weighted_f1`; informasi turunannya tetap tersedia lewat confusion matrix.
 
 ---
 
@@ -126,28 +126,21 @@ reset-both   [   0,    5,    0, 6]
 
 ---
 
-## 9. Dampak kontrak dan kode
+## 9. Perubahan kontrak dan kode yang sudah diterapkan
 
-Saat ini weighted-F1 masih ada di:
-
-| Lokasi | Isi |
+| Lokasi | Perubahan |
 |---|---|
-| `docs/00-shared-contracts.md` §5.2 | `metrics.json` memuat `weighted_f1` |
-| §6.1 | `comparison.csv` memuat `test_weighted_f1` |
-| `src/metrics.py` | `evaluate()` menghitung `weighted_f1` |
-| `src/compare.py` | menulis kolom `test_weighted_f1` |
-| `tests/test_contracts.py` | assertions schema |
-| model cards, README, slides | angka weighted-F1 |
+| `docs/CONTRACT_CHANGES.md` | entri v1.5 (2026-12-11) |
+| `docs/00-shared-contracts.md` D6/§5.2/§6.1 | weighted-F1 dihapus dari skema dan daftar kolom |
+| `src/metrics.py` | `evaluate()` tidak lagi mengembalikan `weighted_f1` |
+| `src/compare.py` | kolom `test_weighted_f1` dihapus |
+| `src/comparison_chart.py` | panel weighted-F1 dihapus; chart fokus CV + recall |
+| `tests/test_contracts.py` | schema metrics/comparison disesuaikan |
+| `results/*/metrics.json`, `results/comparison.csv` | diregenerasi tanpa `weighted_f1` |
+| model cards, README, slide cards, deck builder | narasi diganti recall + confusion matrix |
+| `docs/slides/demo.pptx`, `final.pptx` | dibangun ulang dari data baru |
 
-Untuk menghapus sepenuhnya perlu:
-
-1. Entri `docs/CONTRACT_CHANGES.md` (v1.5).
-2. Update `00` D6/§5.2/§6.1.
-3. Update `src/metrics.py`, `src/compare.py`, tests.
-4. Update model cards, README sections, slide cards, deck builder.
-5. Regenerate `metrics.json`/`comparison.csv`? Tidak wajib: kolom lama boleh diabaikan, tetapi schema baru harus konsisten.
-
-**Tanpa langkah itu, menghapus dari kode akan membuat tests merah dan artefak tidak konsisten.** Karena itu laporan ini hanya mengubah cara pelaporan.
+Verifikasi: `pytest tests -q` → **91 passed**.
 
 ---
 
@@ -166,10 +159,8 @@ Untuk menghapus sepenuhnya perlu:
 
 ## 11. Pertanyaan terbuka
 
-1. Apakah weighted-F1 dihapus dari **schema** (C) atau hanya dari **pelaporan** (B)?
-2. Siapa yang menyetujui perubahan D6/§5.2/§6.1 — Nafi dan owner D?
-3. Apakah varian RF/LogReg perlu dijadikan ablasi resmi (skrip + test sekali per varian), atau cukup CV?
-4. Apakah confusion matrix wajib di semua model card dan slide, atau hanya di laporan analisis?
+1. Apakah varian RF/LogReg perlu dijadikan ablasi resmi (skrip + test sekali per varian), atau cukup CV?
+2. Apakah confusion matrix wajib di semua model card dan slide, atau hanya di laporan analisis?
 
 ---
 

@@ -7,7 +7,7 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 
 | ID | Task | Needs | Produces | Used by |
 |---|---|---|---|---|
-| D1 | Eval metrics + metrics slide card (Recall & Weighted-F1 focus) | decisions D1–D9 | `src/metrics.py`, `docs/slides/proposal/05-metrics.md` | N2, B2, B7, C2, C7, D2 and every result |
+| D1 | Eval metrics + metrics slide card (Recall & Confusion Matrix focus) | decisions D1–D9 | `src/metrics.py`, `docs/slides/proposal/05-metrics.md` | N2, B2, B7, C2, C7, D2 and every result |
 | D2 | LogReg baseline | A2, C1, D1, N2 | `src/models/logreg.py`, `results/logreg/*`, `docs/model-cards/logreg.md` | N3, D3 |
 | D3 | Error analysis & Confusion Matrices (all 5 models) | B2, B7, C2, C7, D2, N3 | `results/per_class_recall.csv`, `results/misclassified_best.csv`, `figures/confusion_*.png`, `reports/error_analysis.md` | D4, D5, B5 |
 | D4 | README section (`05-findings.md`) | D2, D3 | `docs/readme/05-findings.md` | N5 |
@@ -22,10 +22,10 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 
 **Outputs**
 - `src/metrics.py` exactly per `00` §4.2: `evaluate(y_true, y_pred, labels) -> dict` and `save_metrics(d, path)`.
-- `docs/slides/proposal/05-metrics.md`: which metrics, why **Recall** (especially `recall_reset-both` & macro recall) is the most important evaluation metric for firewall risk, how **Weighted-F1** reflects real traffic proportions alongside Macro-F1, and why the **Confusion Matrix** is essential, in slide-card format.
+- `docs/slides/proposal/05-metrics.md`: which metrics, why **Recall** (especially `recall_reset-both` & macro recall) is the most important evaluation metric for firewall risk, how **Macro-F1** balances classes, and why the **Confusion Matrix** is essential, in slide-card format.
 
 **Guarantees**
-- `evaluate()` returns exactly the `"test"` block of `metrics.json` (`00` §5.2): `accuracy, macro_f1, weighted_f1, balanced_accuracy, mcc, per_class{precision,recall,f1,support}, confusion_matrix`.
+- `evaluate()` returns exactly the `"test"` block of `metrics.json` (`00` §5.2): `accuracy, macro_f1, balanced_accuracy, mcc, per_class{precision,recall,f1,support}, confusion_matrix`.
 - Pure function: no file IO, no printing, no global state.
 - `labels` fixes the order of `per_class` keys and the confusion-matrix rows and columns, even if a class never appears in `y_pred`. Missing predictions give `0` (not a crash, not NaN): use `zero_division=0`.
 - The confusion matrix is a plain list of lists of ints (JSON-safe).
@@ -76,7 +76,7 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 - The report answers three questions, each with evidence from a file in `results/`:
   1. **Which class do the models get wrong, and how badly?** (per-class **Recall** and **Confusion Matrix** across all 5 models — explicitly comparing whether `stacking` and `balanced_ensemble` reduce `reset-both` → `deny` false negatives compared to `rf`, `gb`, `logreg`)
   2. **Why?** Compare feature distributions of the misclassified rows with correctly classified rows of the true class and of the predicted class. Say what looks different (or that nothing does, which is a finding too).
-  3. **What is the metric trade-off and what would help?** Contrast **Recall** improvements on `reset-both` against **Weighted-F1** and majority-class precision, plus one or two concrete suggestions.
+  3. **What is the metric trade-off and what would help?** Contrast **Recall** improvements on `reset-both` against majority-class recall/precision and false positives in the confusion matrix, plus one or two concrete suggestions.
 - Includes how many test rows each class has, so nobody over-reads a rate based on a handful of rows.
 - No number is typed by hand; every figure comes from the files above.
 - Nothing here feeds back into model selection.
@@ -86,11 +86,11 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 ---
 
 ## D4 — README section
-`docs/readme/05-findings.md`: the baseline card, where the models fail (all 5 models), **Confusion Matrix** & **Recall** before/after the 2 new ensemble/stacking models, **Weighted-F1** stability vs rare-class recall, and honest limitations. Numbers from `results/`.
+`docs/readme/05-findings.md`: the baseline card, where the models fail (all 5 models), **Confusion Matrix** & **Recall** before/after the 2 new ensemble/stacking models, majority-class cost vs rare-class recall, and honest limitations. Numbers from `results/`.
 
 ## D5 — Where-models-fail demo card
 **Input:** `reports/error_analysis.md` and the confusion figures for all 5 models.
-**Output:** `docs/slides/demo/04-where-models-fail.md` in slide-card format: side-by-side **Confusion Matrix** insight (standard models vs `stacking`/`balanced_ensemble` on `reset-both`), the failing class with its test support, why **Recall** is the key metric here, impact on **Weighted-F1**, and **"Apa yang mau ditekankan"** in the final presentation.
+**Output:** `docs/slides/demo/04-where-models-fail.md` in slide-card format: side-by-side **Confusion Matrix** insight (standard models vs `stacking`/`balanced_ensemble` on `reset-both`), the failing class with its test support, why **Recall** is the key metric here, the false-positive cost shown by the **Confusion Matrix**, and **"Apa yang mau ditekankan"** in the final presentation.
 
 ## D6 — Lesson line
 `docs/lessons/d.md`: one honest lesson, 2–3 sentences.
@@ -105,7 +105,6 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 - **Recall (for a class):** of the rows that *truly are* that class, how many the model found. High recall means few misses.
 - **F1:** the harmonic mean of precision and recall, so it is only high when both are.
 - **Macro-F1:** the average of the per-class F1 scores, each class counted equally. This is our primary metric because it punishes ignoring the rare class.
-- **Weighted-F1:** like macro, but weighted by class size, so large classes dominate.
 - **Balanced accuracy:** the average of per-class recall.
 - **MCC (Matthews correlation coefficient):** a single number from the whole confusion matrix that stays honest under imbalance; 1 is perfect, 0 is no better than chance.
 - **Confusion matrix:** rows are the true class, columns the predicted class; the diagonal is correct, everything else is a specific kind of mistake.
@@ -124,7 +123,7 @@ You own how everything is scored (`evaluate()`), the simple baseline model, and 
 1. Give an example where accuracy is high but the model is bad, using our data.
 2. Read one row of the confusion matrix out loud.
 3. What are precision and recall, and when would you prefer one over the other for a firewall?
-4. Why is **Recall** the most important metric for `reset-both`, and how do **Weighted-F1** and **Confusion Matrix** complement it?
+4. Why is **Recall** the most important metric for `reset-both`, and how does the **Confusion Matrix** complement it?
 
 ---
 

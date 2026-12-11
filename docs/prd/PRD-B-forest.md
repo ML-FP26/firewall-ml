@@ -23,7 +23,7 @@ You own the Random Forest model, **Model Tambahan 1 (Stacking Ensemble focused o
 
 **Outputs**
 - `docs/slides/proposal/03-method.md`: the **five models** (3 core: Random Forest, Gradient Boosting, Logistic Regression + **2 ensemble/stacking models focused on `reset-both`**: Stacking Classifier and Balanced Ensemble) with one line on why each, and the updated flowchart.
-- `figures/flowchart.png`: raw table → remove duplicates → stratified 80/20 split → train: 5-fold CV tuning of each of the 5 models → refit → test scored once → metrics (Recall primary, Weighted-F1, Macro-F1, Confusion Matrix) → comparison → analysis (features, imbalance, errors). Draw it in any tool (draw.io, Mermaid exported to png).
+- `figures/flowchart.png`: raw table → remove duplicates → stratified 80/20 split → train: 5-fold CV tuning of each of the 5 models → refit → test scored once → metrics (Recall primary, Macro-F1, Confusion Matrix) → comparison → analysis (features, imbalance, errors). Draw it in any tool (draw.io, Mermaid exported to png).
 
 **Guarantees:** the flowchart matches D4, D5 and D8 exactly (dedupe before split, CV on train only, test scored once, best model chosen by CV). The card names at least 3 models and says none are deep learning.
 
@@ -76,7 +76,7 @@ You own the Random Forest model, **Model Tambahan 1 (Stacking Ensemble focused o
 ---
 
 ## B4 — README section
-`docs/readme/03-method.md`: pipeline overview (reuse the updated 5-model flowchart), the shared protocol in two sentences (D4, D5), the RF card, the **Stacking model card summary (`B7`)**, the feature-importance result, and why **Recall** & **Weighted-F1** matter for tree/ensemble models. Numbers copied from `results/`.
+`docs/readme/03-method.md`: pipeline overview (reuse the updated 5-model flowchart), the shared protocol in two sentences (D4, D5), the RF card, the **Stacking model card summary (`B7`)**, the feature-importance result, and why **Recall** and the **confusion matrix** matter for tree/ensemble models. Numbers copied from `results/`.
 
 ## B5 — Influential-features demo card
 **Inputs:** `results/feature_importance.csv`. Also read `reports/error_analysis.md` (D3 output) so your story and D's story agree; you consume it, you do not edit it.
@@ -95,15 +95,15 @@ You own the Random Forest model, **Model Tambahan 1 (Stacking Ensemble focused o
 **Outputs**
 - `src/models/stacking.py` per `00` §5.1: `NAME = "stacking"`, `PARAM_GRID`, `SEARCH`, `N_ITER`, `build_model(**overrides)`.
 - `results/stacking/` produced by `python -m src.runner stacking`.
-- `docs/model-cards/stacking.md` per `00` §6.5, explicitly reporting **Recall** per class (especially `recall_reset-both`), **Weighted-F1**, and the **Confusion Matrix** (especially `reset-both` vs `deny` cells).
+- `docs/model-cards/stacking.md` per `00` §6.5, explicitly reporting **Recall** per class (especially `recall_reset-both`) and the **Confusion Matrix** (especially `reset-both` vs `deny` cells).
 
 **Guarantees**
 - `build_model(**overrides)` returns an unfitted `Pipeline([("clf", StackingClassifier(estimators=[...], final_estimator=LogisticRegression(class_weight="balanced", max_iter=2000, random_state=42), cv=5, stack_method="predict_proba", n_jobs=-1))])`. Base estimators should combine diverse learners (e.g. class-weighted `RandomForestClassifier`, `HistGradientBoostingClassifier`, and scaled `LogisticRegression` pipeline) so out-of-fold probabilities help surface `reset-both`.
 - Internal `cv=5` inside `StackingClassifier` fits out-of-fold predictions strictly on each training fold (zero test leakage).
-- Tuning targets `reset-both` sensitivity without collapsing majority precision; compare `recall_reset-both`, `weighted_f1`, and `confusion_matrix` against single models in the model card.
+- Tuning targets `reset-both` sensitivity without collapsing majority precision; compare `recall_reset-both`, `reset-both` precision, and `confusion_matrix` against single models in the model card.
 - Note what to emphasize: why combining tree boundaries + linear probability calibration in stacking helps capture rare `reset-both` patterns.
 
-**Done when:** `python -m src.runner stacking` finishes; `pytest tests -k results` passes for `stacking`; `docs/model-cards/stacking.md` matches `results/stacking/metrics.json` including Confusion Matrix, Recall, and Weighted-F1.
+**Done when:** `python -m src.runner stacking` finishes; `pytest tests -k results` passes for `stacking`; `docs/model-cards/stacking.md` matches `results/stacking/metrics.json` including Confusion Matrix and Recall.
 
 **Not your problem:** splitting, metrics code, the second ensemble model (`C7`).
 

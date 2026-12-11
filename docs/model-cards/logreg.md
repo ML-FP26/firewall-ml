@@ -35,7 +35,6 @@ Copied from `results/logreg/metrics.json`.
 | CV macro-F1 mean ± standard deviation | 0.737989 ± 0.000470 |
 | Test accuracy | 0.990554 |
 | Test macro-F1 | 0.737125 |
-| Test weighted-F1 | 0.990044 |
 | Test balanced accuracy | 0.736262 |
 | Test MCC | 0.981559 |
 | Fit time (seconds) | 0.517485 |
