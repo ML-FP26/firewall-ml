@@ -5,6 +5,7 @@ This repo is a group ML course project (UCI Internet Firewall Data, multiclass c
 ## Read first, every session
 1. `docs/00-shared-contracts.md` — the contracts. They are law.
 2. The PRD for the task you were given (`docs/prd/PRD-<owner>-*.md`).
+3. `docs/ensemble_imbalance_handling.md` — how stacking and balanced ensemble handle the rare class (they are not identical).
 
 ## Rules
 1. **Do only the task you were given.** Produce exactly its Outputs at the exact paths with the exact schemas from the shared contracts.
