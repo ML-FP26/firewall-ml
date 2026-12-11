@@ -48,6 +48,19 @@ Recall per kelas pada test:
 | drop | 1.0 | 2.327 |
 | reset-both | 0.18181818181818182 | 11 |
 
+### Confusion Matrix (`labels = ["allow", "deny", "drop", "reset-both"]`)
+
+Baris = kelas sebenarnya, kolom = prediksi.
+
+| True \ Pred | allow | deny | drop | reset-both |
+|---|---:|---:|---:|---:|
+| **allow** | 7.488 | 0 | 0 | 0 |
+| **deny** | 2 | 1.600 | 6 | 0 |
+| **drop** | 0 | 0 | 2.327 | 0 |
+| **reset-both** | 0 | **9** | 0 | **2** |
+
+Bacaan: **9 dari 11** `reset-both` diprediksi `deny`; tidak ada baris lain yang diprediksi `reset-both`, sehingga precision `reset-both` = 1,0 tetapi recall hanya 0,1818.
+
 ## Keterbatasan
 
 Model masih kesulitan mengenali kelas `reset-both`: recall test rendah pada jumlah sampel yang sedikit. Nilai accuracy yang tinggi tidak menggambarkan kelemahan tersebut; macro-F1 dan recall per kelas memberi gambaran yang lebih seimbang.

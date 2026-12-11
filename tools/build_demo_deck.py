@@ -317,23 +317,22 @@ def confusion_slide(prs, comp, total, rare):
     heading(slide, f"Confusion Matrix: ke Mana {rare} Pergi?", "bukti error")
     card(slide, 0.6, 1.6, 7.4, 5.25, fill=WHITE, radius=0.03)
     picture(slide, FIGURES / "confusion_stacking.png", 0.72, 1.72, 7.15, 5.0)
-    names = ["rf", "balanced_ensemble", "stacking"]
-    misses = []
+    names = ["rf", "balanced_ensemble", "gb", "stacking", "logreg"]
+    support = freeze()["class_counts_test"][rare]
+    right = textbox(slide, 8.35, 1.75, 4.2, 4.8)
+    lines = [(f"Support {rare}: {support} baris uji.", {"size": 14, "bold": True})]
     for name in names:
         data = metrics(name)
         labels = data["labels"]
-        misses.append(data["test"]["confusion_matrix"][labels.index(rare)][labels.index("deny")])
-    support = freeze()["class_counts_test"][rare]
-    right = textbox(slide, 8.35, 1.75, 4.2, 4.8)
-    write(right, [
-        (f"Support {rare}: {support} baris uji.", {"size": 14, "bold": True}),
-        (f"Miss ke deny — RF {misses[0]}, balanced ensemble {misses[1]}, stacking {misses[2]}.",
-         {"size": 13, "color": MUTED}),
-        ("Stacking paling sedikit melewatkan, tetapi memindahkan 51 baris deny ke reset-both.",
-         {"size": 13, "color": MUTED}),
-        ("Recall harus dibaca bersama confusion matrix dan precision, bukan sendirian.",
-         {"size": 13, "color": MUTED}),
-    ])
+        matrix = data["test"]["confusion_matrix"]
+        tp = matrix[labels.index(rare)][labels.index(rare)]
+        fn = matrix[labels.index(rare)][labels.index("deny")]
+        fp = matrix[labels.index("deny")][labels.index(rare)]
+        lines.append((f"{name}: TP {tp}, miss→deny {fn}, FP deny→{rare} {fp}",
+                      {"size": 10.5, "color": MUTED}))
+    lines.append(("Recall = TP/support. FP menunjukkan biaya pada deny.",
+                  {"size": 10.5, "color": MUTED}))
+    write(right, lines)
     page_number(slide, 5, total)
 
 

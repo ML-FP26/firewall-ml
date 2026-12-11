@@ -12,6 +12,20 @@ Source: `results/comparison.csv`
 | 4 | **stacking** | 0.7887 ± 0.0064 | 0.9945 | 0.8011 | 0.9226 | 45.92 | 0.9999 | 0.9633 | 1.0000 | **0.7273** |
 | 5 | **logreg** | 0.7380 ± 0.0005 | 0.9906 | 0.7371 | 0.7363 | 0.52 | 0.9985 | 0.9465 | 1.0000 | 0.0000 |
 
+### Confusion Matrix — `reset-both` Row (Test)
+
+Baris ini menunjukkan ke mana 11 baris `reset-both` pergi.
+
+| Model | → `allow` | → `deny` | → `drop` | → `reset-both` (TP) | Recall |
+|---|---:|---:|---:|---:|---:|
+| `rf` | 0 | 7 | 0 | 4 | 0.3636 |
+| `balanced_ensemble` | 0 | 5 | 0 | 6 | 0.5455 |
+| `gb` | 0 | 9 | 0 | 2 | 0.1818 |
+| `stacking` | 0 | 3 | 0 | 8 | 0.7273 |
+| `logreg` | 2 | 9 | 0 | 0 | 0.0000 |
+
+Bacaan: error `reset-both` hampir selalu masuk ke `deny`; `logreg` juga mengirim 2 ke `allow`. Untuk biaya false positive (`deny`→`reset-both`), lihat tabel di `docs/readme/05-findings.md` dan confusion matrix tiap model card.
+
 ---
 
 ### Best Model and Why (Statistical Tie & Recall / Confusion Matrix Emphasis)
