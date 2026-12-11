@@ -1,13 +1,13 @@
-# Recall per Kelas untuk Semua Model
+# Recall per Kelas dan Confusion Matrix untuk Semua Model
 
 Status: ringkasan dari artefak resmi `results/`
-Tanggal: 2026-12-10
+Tanggal: 2026-12-11
 Sumber angka:
 - `results/per_class_recall.csv` (producer D3)
 - `results/comparison.csv` (producer N3)
 - `results/<model>/metrics.json` (producer N2)
 
-Tidak ada angka yang diketik dari ingatan; semua disalin dari file di atas.
+Tidak ada angka yang diketik dari ingatan; semua disalin dari file di atas. Weighted-F1 tidak lagi dijadikan metrik pelaporan; fokus pada recall per kelas dan confusion matrix.
 
 ---
 
@@ -15,7 +15,7 @@ Tidak ada angka yang diketik dari ingatan; semua disalin dari file di atas.
 
 Baris diurutkan berdasarkan CV macro-F1 (`rank_by_cv`). Support test: `allow` 7.488, `deny` 1.608, `drop` 2.327, **`reset-both` 11**.
 
-| Model (CV rank) | `allow` | `deny` | `drop` | **`reset-both`** | Macro recall |
+| Model (CV rank) | `allow` | `deny` | `drop` | **`reset-both`** | Recall macro |
 |---|---:|---:|---:|---:|---:|
 | `rf` (1) | 0.9999 | 0.9956 | 1.0000 | 0.3636 (4/11) | 0.8398 |
 | `balanced_ensemble` (2) | 1.0000 | 0.9913 | 1.0000 | **0.5455 (6/11)** | 0.8842 |
@@ -74,30 +74,115 @@ Baris diurutkan berdasarkan CV macro-F1 (`rank_by_cv`). Support test: `allow` 7.
 
 ---
 
-## 3. Temuan
+## 3. Confusion matrix per model
 
-1. **Kelas mayoritas hampir sempurna di semua model.** `allow` dan `drop` ≥ 0,9985 recall; `deny` berkisar 0,9465–0,9956.
-2. **`reset-both` adalah satu-satunya kelas yang benar-benar membedakan model:** dari **0,0000** (`logreg`) sampai **0,7273** (`stacking`).
-3. **Precision `reset-both` tidak mengikuti recall.**
-   - `rf` dan `gb` precision 1,0000 karena hampir tidak pernah menebak kelas itu (recall 0,36 dan 0,18).
-   - `stacking` recall 0,7273 tetapi precision 0,1333 → banyak false positive.
-   - `balanced_ensemble` berada di tengah: precision 0,5000, recall 0,5455.
-4. **`balanced_ensemble` memberi trade-off paling seimbang:** recall `reset-both` 0,5455 (6/11) dengan macro recall 0,8842, sementara `deny` masih 0,9913.
-5. **`logreg` tidak mendeteksi `reset-both` sama sekali** (0/11), walau macro recall-nya 0,7363 karena tiga kelas lain tinggi.
+Baris = label sebenarnya, kolom = prediksi. Urutan kolom: `allow`, `deny`, `drop`, `reset-both`.
+
+### `rf`
+
+```
+allow        [7487,    1,    0, 0]
+deny         [   1, 1601,    6, 0]
+drop         [   0,    0, 2327, 0]
+reset-both   [   0,    7,    0, 4]
+```
+
+- `reset-both`: 4 benar, 7 jatuh ke `deny`.
+- Tidak ada baris lain yang diprediksi `reset-both` → precision 1,0.
+
+### `balanced_ensemble`
+
+```
+allow        [7488,    0,    0, 0]
+deny         [   2, 1594,    6, 6]
+drop         [   0,    0, 2327, 0]
+reset-both   [   0,    5,    0, 6]
+```
+
+- `reset-both`: 6 benar, 5 jatuh ke `deny`.
+- 6 baris `deny` salah diprediksi `reset-both` → precision 0,5.
+- `deny` recall 1594/1608 = 0,9913.
+
+### `gb`
+
+```
+allow        [7488,    0,    0, 0]
+deny         [   2, 1600,    6, 0]
+drop         [   0,    0, 2327, 0]
+reset-both   [   0,    9,    0, 2]
+```
+
+- `reset-both`: 2 benar, 9 jatuh ke `deny`.
+- Tidak ada false positive `reset-both` → precision 1,0.
+
+### `stacking`
+
+```
+allow        [7487,    0,    0, 1]
+deny         [   2, 1549,    6, 51]
+drop         [   0,    0, 2327, 0]
+reset-both   [   0,    3,    0, 8]
+```
+
+- `reset-both`: 8 benar, 3 jatuh ke `deny`.
+- **51 baris `deny` + 1 `allow`** diprediksi `reset-both` → precision 8/60 = 0,1333.
+- `deny` recall 1549/1608 = 0,9633.
+
+### `logreg`
+
+```
+allow        [7477,    5,    6, 0]
+deny         [   4, 1522,   82, 0]
+drop         [   0,    0, 2327, 0]
+reset-both   [   2,    9,    0, 0]
+```
+
+- `reset-both`: **0 benar**; 9 jatuh ke `deny`, 2 ke `allow`.
+- Tidak ada false positive `reset-both`.
+- `deny` recall 1522/1608 = 0,9465; 82 `deny` jatuh ke `drop`.
 
 ---
 
-## 4. Catatan metodologis
+## 4. Cara membaca confusion matrix (5 langkah)
 
-- Semua angka adalah **test set**, dinilai **sekali per model** setelah refit pada seluruh train; bukan hasil tuning.
+1. **Baris = aktual, kolom = prediksi.**
+2. Untuk kelas yang disorot (`reset-both`), lihat **barisnya**: diagonal = benar; sel lain = lolos ke kelas lain.
+3. Untuk biaya false positive, lihat **kolomnya**: siapa saja yang salah diprediksi sebagai kelas itu.
+4. Recall = diagonal baris / total baris.
+5. Precision = diagonal kolom / total kolom.
+
+Contoh `balanced_ensemble`:
+- baris `reset-both` → 6 benar + 5 ke `deny` = 11 → recall 0,5455;
+- kolom `reset-both` → 6 benar + 6 dari `deny` = 12 → precision 0,5000.
+
+Dari CM ini, metrik turunan (precision, recall, F1, bahkan weighted-F1) bisa dihitung ulang; tidak ada informasi yang hilang meski weighted-F1 tidak dijadikan headline.
+
+---
+
+## 5. Temuan
+
+1. **Kelas mayoritas hampir sempurna:** `allow`/`drop` ≥ 0,9985 recall; `deny` 0,9465–0,9956.
+2. **`reset-both` adalah satu-satunya kelas yang membedakan model:** dari **0,0000** (`logreg`) sampai **0,7273** (`stacking`).
+3. **Recall tinggi belum tentu berguna.** `stacking` menangkap 8/11, tetapi 51 `deny` ikut menjadi `reset-both`; precision 0,1333.
+4. **`rf` dan `gb` precision 1,0 karena hampir tidak pernah menebak `reset-both`** (recall 0,36 dan 0,18). Precision tinggi di sini bukan prestasi.
+5. **`balanced_ensemble` paling seimbang:** recall 0,5455, precision 0,5000, `deny` recall 0,9913.
+6. **`logreg` buta `reset-both`** (0/11), walau tiga kelas lain tinggi.
+7. **Error `reset-both` hampir selalu ke `deny`** pada semua model, kecuali `logreg` yang juga mengirim 2 ke `allow`.
+
+---
+
+## 6. Catatan metodologis
+
+- Semua angka adalah **test set**, dinilai **sekali per model** setelah refit pada seluruh train.
 - Pemilihan model tetap memakai **CV macro-F1**, bukan recall test.
-- Support `reset-both` hanya **11 baris**; satu baris = 0,0909 recall. Selisih 1–2 baris tidak stabil secara statistik.
-- Untuk analisis trade-off recall vs macro-F1/weighted-F1, lihat `reports/recall_focus_analysis.md`.
-- Untuk penjelasan error dan confusion matrix, lihat `reports/error_analysis.md`.
+- Support `reset-both` hanya **11 baris**; satu baris = 0,0909 recall. Selisih 1–2 baris tidak stabil.
+- Weighted-F1 tidak lagi dijadikan metrik pelaporan; ia dapat diturunkan dari confusion matrix bila benar-benar diperlukan.
+- Untuk analisis trade-off dan diagnostik RF/LogReg, lihat `reports/recall_focus_analysis.md`.
+- Untuk narasi error lengkap, lihat `reports/error_analysis.md`.
 
 ---
 
-## 5. Cara memeriksa ulang
+## 7. Cara memeriksa ulang
 
 ```bash
 python -m src.error_analysis
