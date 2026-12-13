@@ -52,6 +52,10 @@ jupyter notebook notebooks/final_project.ipynb
 
 Jalankan semua sel. Notebook memuat EDA, protokol, baseline, S1-S4, confusion matrix, S5, dan keputusan akhir. Sekali jalan sekitar 12 menit.
 
+## Catatan intuitif
+
+Penjelasan tanpa kode untuk memahami domain, fitur, model, dan confusion matrix: [`notes/intuition.ipynb`](notes/intuition.ipynb).
+
 ## Batasan
 
 - Hanya 43 baris `reset-both` di train dan 11 di test, jadi angka kelas langka berisik.
